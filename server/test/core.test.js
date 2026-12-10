@@ -1,0 +1,134 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { Readable, Writable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
+const { after, before, test } = require("node:test");
+
+const testDatabasePath = path.join(os.tmpdir(), `skillswap-test-${process.pid}.sqlite`);
+process.env.SQLITE_PATH = testDatabasePath;
+
+const sqlite = require("../config/sqlite");
+const { importSkillsCsv } = require("../controllers/csvController");
+const { createPdfValidator } = require("../controllers/noteController");
+const User = require("../models/User");
+const { validateRegister } = require("../middleware/validateAuth");
+const { allowRoles, verifyToken } = require("../middleware/auth");
+const bcrypt = require("bcryptjs");
+
+before(async () => {
+  await sqlite.initializeSqlite();
+});
+
+after(async () => {
+  sqlite.closeSqlite();
+  await fs.rm(testDatabasePath, { force: true });
+});
+
+test("SQLite seeds the catalog, joins categories, searches safely, and enforces foreign keys", () => {
+  const skills = sqlite.getSkillsWithCategories({ q: "javascript" });
+  assert.equal(skills.length, 1);
+  assert.equal(skills[0].category_name, "Technology");
+  assert.ok(sqlite.listCategories().length >= 4);
+  assert.throws(() => {
+    sqlite.getDatabase()
+      .prepare("INSERT INTO skills (category_id, name) VALUES (?, ?)")
+      .run(999999, "Missing category skill");
+  });
+});
+
+test("registration validation allows only the expected fields and rejects weak input", () => {
+  let validationError;
+  validateRegister({
+    body: {
+      name: "Student One",
+      email: "student@example.com",
+      password: "passphrase-123",
+      role: "admin"
+    }
+  }, {}, (error) => { validationError = error; });
+  assert.equal(validationError, undefined);
+
+  validateRegister({
+    body: { name: "A", email: "invalid", password: "short" }
+  }, {}, (error) => { validationError = error; });
+  assert.equal(validationError.statusCode, 400);
+});
+
+test("user schema rejects roles outside student and admin", async () => {
+  const user = new User({
+    name: "Student One",
+    email: "student@example.com",
+    passwordHash: "hashed-password",
+    role: "superuser"
+  });
+  await assert.rejects(user.validate());
+});
+
+test("bcrypt verifies passwords and role middleware blocks students from admin routes", async () => {
+  const hash = await bcrypt.hash("student-pass-123", 4);
+  assert.notEqual(hash, "student-pass-123");
+  assert.equal(await bcrypt.compare("student-pass-123", hash), true);
+
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  let advanced = false;
+  allowRoles("student")({ user: { role: "student" } }, response, () => { advanced = true; });
+  assert.equal(advanced, true);
+
+  const denied = { ...response, statusCode: 200 };
+  allowRoles("admin")({ user: { role: "student" } }, denied, () => assert.fail("student should be denied"));
+  assert.equal(denied.statusCode, 403);
+
+  const missingTokenResponse = { ...response, statusCode: 200 };
+  verifyToken({ get: () => "" }, missingTokenResponse, () => assert.fail("missing token should be denied"));
+  assert.equal(missingTokenResponse.statusCode, 401);
+});
+
+test("PDF stream validator accepts a split PDF signature and rejects non-PDF bytes", async () => {
+  const chunks = [];
+  const sink = new Writable({
+    write(chunk, encoding, callback) {
+      chunks.push(Buffer.from(chunk));
+      callback();
+    }
+  });
+  await pipeline(
+    Readable.from([Buffer.from("%PD"), Buffer.from("F-1.7 body")]),
+    createPdfValidator(),
+    sink
+  );
+  assert.equal(Buffer.concat(chunks).toString(), "%PDF-1.7 body");
+
+  await assert.rejects(
+    pipeline(Readable.from([Buffer.from("not pdf")]), createPdfValidator(), new Writable({
+      write(chunk, encoding, callback) { callback(); }
+    })),
+    (error) => error.statusCode === 415
+  );
+});
+
+test("CSV import parses a streamed upload and skips duplicate skills", async () => {
+  const createRequest = () => {
+    const request = Readable.from([
+      Buffer.from('category,skill\r\n"Creative Arts","Watercolor, basics"\r\n')
+    ]);
+    request.is = () => true;
+    return request;
+  };
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+
+  await importSkillsCsv(createRequest(), response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.data.skillsAdded, 1);
+  await importSkillsCsv(createRequest(), response);
+  assert.equal(response.body.data.skillsAdded, 0);
+});

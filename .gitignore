@@ -1,0 +1,18 @@
+# Dependencies and local environment files
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Local databases, uploads, and logs
+server/data/*.sqlite
+server/data/*.sqlite-*
+server/uploads/
+server/logs/
+
+# Build output and editor files
+dist/
+coverage/
+.DS_Store
+Thumbs.db
+.vscode/
