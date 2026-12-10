@@ -27,7 +27,7 @@ Copy-Item .env.example .env
 ```
 
 Edit `server/.env` on your computer. Set `MONGO_URI` to your Atlas connection string and set `JWT_SECRET` to a random secret of at least 32 characters. To use roadmaps, set `GEMINI_API_KEY` too. Keep this file private; `.env` files are ignored by Git.
-`CLIENT_ORIGIN` should match the frontend's origin; it defaults to the local Vite address shown above.
+`CLIENT_ORIGIN` can be a comma-separated list of frontend origins; it defaults to both local Vite addresses shown above.
 
 Start the API:
 

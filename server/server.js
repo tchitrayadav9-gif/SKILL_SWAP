@@ -2,7 +2,6 @@ const path = require("node:path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
-const cors = require("cors");
 const connectMongo = require("./config/mongo");
 const {
   closeSqlite,
@@ -10,6 +9,7 @@ const {
 } = require("./config/sqlite");
 const errorHandler = require("./middleware/errorHandler");
 const requestLogger = require("./middleware/logger");
+const createCorsMiddleware = require("./middleware/cors");
 const authRoutes = require("./routes/authRoutes");
 const skillRoutes = require("./routes/skillRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -21,9 +21,7 @@ const roadmapRoutes = require("./routes/roadmapRoutes");
 const app = express();
 const port = process.env.PORT || 5000;
 
-app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || "http://localhost:5173"
-}));
+app.use(createCorsMiddleware());
 app.use(express.json());
 app.use(requestLogger);
 app.use("/api/auth", authRoutes);

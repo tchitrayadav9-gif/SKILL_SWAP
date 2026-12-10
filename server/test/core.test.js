@@ -16,6 +16,8 @@ const User = require("../models/User");
 const { validateRegister } = require("../middleware/validateAuth");
 const { allowRoles, verifyToken } = require("../middleware/auth");
 const bcrypt = require("bcryptjs");
+const express = require("express");
+const createCorsMiddleware = require("../middleware/cors");
 
 before(async () => {
   await sqlite.initializeSqlite();
@@ -87,6 +89,36 @@ test("bcrypt verifies passwords and role middleware blocks students from admin r
   const missingTokenResponse = { ...response, statusCode: 200 };
   verifyToken({ get: () => "" }, missingTokenResponse, () => assert.fail("missing token should be denied"));
   assert.equal(missingTokenResponse.statusCode, 401);
+});
+
+test("CORS allows both local Vite origins for browser preflight requests", async (context) => {
+  const previousOrigin = process.env.CLIENT_ORIGIN;
+  delete process.env.CLIENT_ORIGIN;
+
+  const app = express();
+  app.use(createCorsMiddleware());
+  app.post("/api/auth/register", (req, res) => res.status(201).json({ success: true }));
+  const server = await new Promise((resolve) => {
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  context.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  if (previousOrigin !== undefined) {
+    process.env.CLIENT_ORIGIN = previousOrigin;
+  }
+
+  const address = server.address();
+  const response = await fetch(`http://127.0.0.1:${address.port}/api/auth/register`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "http://127.0.0.1:5173",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type"
+    }
+  });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("access-control-allow-origin"), "http://127.0.0.1:5173");
 });
 
 test("PDF stream validator accepts a split PDF signature and rejects non-PDF bytes", async () => {
