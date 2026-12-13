@@ -17,6 +17,42 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 254
     },
+    collegeName: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: ""
+    },
+    department: {
+      type: String,
+      trim: true,
+      maxlength: 80,
+      default: ""
+    },
+    academicYear: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+      default: ""
+    },
+    availability: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: ""
+    },
+    preferredLearningMode: {
+      type: String,
+      trim: true,
+      enum: ["", "Online", "In person", "Hybrid"],
+      default: ""
+    },
+    profilePicture: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: ""
+    },
     passwordHash: {
       type: String,
       required: true,

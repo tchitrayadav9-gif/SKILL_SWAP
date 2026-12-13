@@ -15,6 +15,9 @@ const { createPdfValidator } = require("../controllers/noteController");
 const User = require("../models/User");
 const { validateRegister } = require("../middleware/validateAuth");
 const { allowRoles, verifyToken } = require("../middleware/auth");
+const { createRateLimiter } = require("../middleware/rateLimit");
+const { createToken } = require("../controllers/authController");
+const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const express = require("express");
 const createCorsMiddleware = require("../middleware/cors");
@@ -168,4 +171,36 @@ test("CSV import parses a streamed upload and skips duplicate skills", async () 
   assert.equal(response.body.data.skillsAdded, 1);
   await importSkillsCsv(createRequest(), response);
   assert.equal(response.body.data.skillsAdded, 0);
+});
+
+test("rate limiter blocks excess login attempts with 429 and JWT respects JWT_EXPIRES_IN", () => {
+  const limiter = createRateLimiter({ windowMs: 60000, max: 2, message: "Too many attempts." });
+  const req = { ip: "127.0.0.1" };
+  let nextCount = 0;
+  const res = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+
+  limiter(req, res, () => { nextCount += 1; });
+  limiter(req, res, () => { nextCount += 1; });
+  limiter(req, res, () => { nextCount += 1; });
+  assert.equal(nextCount, 2);
+  assert.equal(res.statusCode, 429);
+
+  const prevSecret = process.env.JWT_SECRET;
+  const prevExp = process.env.JWT_EXPIRES_IN;
+  process.env.JWT_SECRET = "test-secret-key-with-at-least-32-characters-1234";
+  process.env.JWT_EXPIRES_IN = "2h";
+  try {
+    const token = createToken({ id: "64f000000000000000000001", role: "student" });
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    assert.equal(decoded.sub, "64f000000000000000000001");
+    assert.equal(decoded.role, "student");
+    assert.ok(decoded.exp - decoded.iat === 7200);
+  } finally {
+    process.env.JWT_SECRET = prevSecret;
+    process.env.JWT_EXPIRES_IN = prevExp;
+  }
 });
