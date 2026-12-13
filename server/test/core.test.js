@@ -17,6 +17,7 @@ const { validateRegister } = require("../middleware/validateAuth");
 const { allowRoles, verifyToken } = require("../middleware/auth");
 const { createRateLimiter } = require("../middleware/rateLimit");
 const { createToken } = require("../controllers/authController");
+const { calculateMatchScore } = require("../services/matchingService");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const express = require("express");
@@ -203,4 +204,29 @@ test("rate limiter blocks excess login attempts with 429 and JWT respects JWT_EX
     process.env.JWT_SECRET = prevSecret;
     process.env.JWT_EXPIRES_IN = prevExp;
   }
+});
+
+test("matching service computes mutual scores, handles division by zero, and detects one-sided matches", () => {
+  const mutual = calculateMatchScore(
+    { skillsKnown: [1], skillsWanted: [6] },
+    { skillsKnown: [6], skillsWanted: [1] }
+  );
+  assert.equal(mutual.isMutual, true);
+  assert.equal(mutual.matchPercentage, 100);
+  assert.deepEqual(mutual.theyCanTeachMe, [6]);
+  assert.deepEqual(mutual.iCanTeachThem, [1]);
+
+  const oneSided = calculateMatchScore(
+    { skillsKnown: [1], skillsWanted: [6] },
+    { skillsKnown: [6], skillsWanted: [9] }
+  );
+  assert.equal(oneSided.isMutual, false);
+  assert.equal(oneSided.matchPercentage, 50);
+
+  const emptyWanted = calculateMatchScore(
+    { skillsKnown: [1], skillsWanted: [] },
+    { skillsKnown: [6], skillsWanted: [] }
+  );
+  assert.equal(emptyWanted.matchPercentage, 0);
+  assert.equal(emptyWanted.isMutual, false);
 });

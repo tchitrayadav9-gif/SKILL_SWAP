@@ -212,6 +212,165 @@
           }
         }
       ]
+    },
+    {
+      "name": "Phase 3 - Skills, Profiles & Matching",
+      "item": [
+        {
+          "name": "List Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
+            }
+          }
+        },
+        {
+          "name": "List Skills (Search + Sort)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/skills?search=python&sort=name",
+              "host": ["{{baseUrl}}"],
+              "path": ["skills"],
+              "query": [
+                { "key": "search", "value": "python" },
+                { "key": "sort", "value": "name" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Category as Student (403 Forbidden Test)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Robotics\",\n  \"description\": \"Hardware and sensors\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
+            }
+          }
+        },
+        {
+          "name": "Create Category as Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cloud Computing\",\n  \"description\": \"Cloud infrastructure and deployment\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
+            }
+          }
+        },
+        {
+          "name": "Update Student 1 Profile (Knows Python #1, Wants React.js #6)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"2nd year CSE-AIML student who loves Python and wants to learn React.\",\n  \"collegeName\": \"ABC Engineering College\",\n  \"department\": \"CSE-AIML\",\n  \"academicYear\": \"2nd Year\",\n  \"availability\": \"Weekends 5 PM - 7 PM\",\n  \"preferredLearningMode\": \"Online\",\n  \"skillsKnown\": [1],\n  \"skillsWanted\": [6]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["profile"]
+            }
+          }
+        },
+        {
+          "name": "Update Student 2 Profile (Knows React.js #6, Wants Python #1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentTwoToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Frontend enthusiast teaching React.js and learning Python.\",\n  \"collegeName\": \"ABC Engineering College\",\n  \"department\": \"CSE\",\n  \"academicYear\": \"2nd Year\",\n  \"availability\": \"Evenings 6 PM - 8 PM\",\n  \"preferredLearningMode\": \"Online\",\n  \"skillsKnown\": [6],\n  \"skillsWanted\": [1]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["profile"]
+            }
+          }
+        },
+        {
+          "name": "Update Profile Invalid Skill ID (400 Test)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Testing invalid skill\",\n  \"collegeName\": \"ABC Engineering College\",\n  \"department\": \"CSE\",\n  \"academicYear\": \"2nd Year\",\n  \"skillsKnown\": [99999],\n  \"skillsWanted\": [6]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["profile"]
+            }
+          }
+        },
+        {
+          "name": "Discover Students (Filter & Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/students?search=react&department=CSE&sort=rating&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["students"],
+              "query": [
+                { "key": "search", "value": "react" },
+                { "key": "department", "value": "CSE" },
+                { "key": "sort", "value": "rating" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Recommended Matches",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/students/matches",
+              "host": ["{{baseUrl}}"],
+              "path": ["students", "matches"]
+            }
+          }
+        }
+      ]
     }
   ]
 }

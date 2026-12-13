@@ -244,7 +244,7 @@ async function listCategories() {
 }
 
 // INNER JOIN returns each skill together with its parent category name.
-async function getSkillsWithCategories({ categoryId = null, q = "", sort = "name" } = {}) {
+async function getSkillsWithCategories({ categoryId = null, q = "", difficulty = "", sort = "name" } = {}) {
   const sortOrder = sort === "newest"
     ? "skills.skill_id DESC"
     : "categories.category_name COLLATE NOCASE ASC, skills.skill_name COLLATE NOCASE ASC";
@@ -257,10 +257,19 @@ async function getSkillsWithCategories({ categoryId = null, q = "", sort = "name
      FROM skills
      INNER JOIN categories ON categories.category_id = skills.category_id
      WHERE (? IS NULL OR categories.category_id = ?)
+       AND (? = '' OR skills.difficulty_level = ?)
        AND skills.skill_name LIKE ? COLLATE NOCASE
      ORDER BY ${sortOrder}`,
-    [categoryId, categoryId, `%${q}%`]
+    [categoryId, categoryId, difficulty, difficulty, `%${q}%`]
   );
+}
+
+async function countSkillsInCategory(categoryId) {
+  const row = await getQuery(
+    "SELECT COUNT(*) AS count FROM skills WHERE category_id = ?",
+    [categoryId]
+  );
+  return row ? row.count : 0;
 }
 
 async function getSkillById(skillId) {
@@ -372,6 +381,7 @@ module.exports = {
   allQuery,
   checkSqliteHealth,
   closeSqlite,
+  countSkillsInCategory,
   deleteCategory,
   deleteSkill,
   execSql,

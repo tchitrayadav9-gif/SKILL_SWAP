@@ -15,7 +15,10 @@ const requestLogger = require("./middleware/logger");
 const createCorsMiddleware = require("./middleware/cors");
 
 const authRoutes = require("./routes/authRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
 const skillRoutes = require("./routes/skillRoutes");
+const studentRoutes = require("./routes/studentRoutes");
+const profileRoutes = require("./routes/profileRoutes");
 const userRoutes = require("./routes/userRoutes");
 const swapRoutes = require("./routes/swapRoutes");
 const noteRoutes = require("./routes/noteRoutes");
@@ -65,7 +68,10 @@ app.get("/api/health", async (req, res, next) => {
 
 // Modular API routers
 app.use("/api/auth", authRoutes);
+app.use("/api/categories", categoryRoutes);
 app.use("/api/skills", skillRoutes);
+app.use("/api/students", studentRoutes);
+app.use("/api/profile", profileRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/swaps", swapRoutes);
 app.use("/api/notes", noteRoutes);
