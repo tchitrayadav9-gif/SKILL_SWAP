@@ -1,86 +1,87 @@
+const User = require("../models/User");
+const { getSkillsWithCategories } = require("../config/sqlite");
+const { generateGeminiRoadmap } = require("../services/geminiService");
+
 function invalidInput(message) {
   const error = new Error(message);
   error.statusCode = 400;
   return error;
 }
 
+// POST /api/ai/roadmap (and POST /api/roadmaps)
 async function createRoadmap(req, res) {
-  const goal = typeof req.body?.goal === "string" ? req.body.goal.trim() : "";
+  const body = req.body || {};
+  const goal = typeof body.goal === "string" ? body.goal.trim() : "";
+  const experienceLevel = typeof body.experienceLevel === "string" && body.experienceLevel.trim()
+    ? body.experienceLevel.trim()
+    : "Beginner";
+  const availableTime = typeof body.availableTime === "string" && body.availableTime.trim()
+    ? body.availableTime.trim().slice(0, 60)
+    : "6 hours/week";
+  const preferredDuration = typeof body.preferredDuration === "string" && body.preferredDuration.trim()
+    ? body.preferredDuration.trim().slice(0, 60)
+    : "3 months";
+
   if (goal.length < 5 || goal.length > 300) {
-    throw invalidInput("Goal must be between 5 and 300 characters.");
+    throw invalidInput("Learning goal must be between 5 and 300 characters.");
   }
-  if (!process.env.GEMINI_API_KEY) {
-    const error = new Error("AI roadmaps are not configured. Add GEMINI_API_KEY to server/.env.");
-    error.statusCode = 503;
-    throw error;
+  if (!["Beginner", "Intermediate", "Advanced"].includes(experienceLevel)) {
+    throw invalidInput("experienceLevel must be Beginner, Intermediate, or Advanced.");
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const endpoint =
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent` +
-    `?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
-  const prompt = [
-    "Create a beginner-friendly skill learning roadmap for this student goal.",
-    "Return JSON only with this shape: {\"skills\":[{\"name\":\"skill name\",\"reason\":\"short explanation\"}]}.",
-    "Put skills in prerequisite order, include 4 to 8 skills, and keep each reason under 25 words.",
-    `Student goal: ${goal}`
-  ].join("\n");
-
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json" }
-    }),
-    signal: AbortSignal.timeout(20000)
+  const aiResult = await generateGeminiRoadmap({
+    goal,
+    experienceLevel,
+    availableTime,
+    preferredDuration
   });
 
-  if (!response.ok) {
-    const error = new Error("The AI provider could not create a roadmap right now.");
-    error.statusCode = 502;
-    throw error;
-  }
-  const providerResult = await response.json();
-  const content = providerResult.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text || "")
-    .join("")
-    .trim();
-  if (!content) {
-    const error = new Error("The AI provider returned an empty roadmap.");
-    error.statusCode = 502;
-    throw error;
-  }
+  // Match recommended skills against our SQLite catalog & active SkillSwap students.
+  const [catalogSkills, activeStudents] = await Promise.all([
+    getSkillsWithCategories(),
+    User.find({
+      _id: { $ne: req.user.id },
+      role: "student",
+      isActive: true
+    }).select("name department skillsKnown")
+  ]);
 
-  let roadmap;
-  try {
-    roadmap = JSON.parse(content);
-  } catch (error) {
-    const invalidResponse = new Error("The AI provider returned an invalid roadmap format.");
-    invalidResponse.statusCode = 502;
-    throw invalidResponse;
-  }
+  const enrichedSteps = aiResult.roadmap.steps.map((step) => {
+    const stepLower = step.skill.toLowerCase();
+    const matchedCatalogSkill = catalogSkills.find((s) => {
+      const catLower = s.skill_name.toLowerCase();
+      return stepLower.includes(catLower) || catLower.includes(stepLower);
+    });
 
-  if (!Array.isArray(roadmap.skills) ||
-      roadmap.skills.length < 4 ||
-      roadmap.skills.length > 8 ||
-      roadmap.skills.some((skill) =>
-        !skill || typeof skill.name !== "string" || typeof skill.reason !== "string"
-      )) {
-    const error = new Error("The AI provider returned an incomplete roadmap.");
-    error.statusCode = 502;
-    throw error;
-  }
+    const matchedMentors = matchedCatalogSkill
+      ? activeStudents
+        .filter((student) => (student.skillsKnown || []).includes(matchedCatalogSkill.skill_id))
+        .slice(0, 4)
+        .map((student) => ({
+          id: student.id,
+          name: student.name,
+          department: student.department
+        }))
+      : [];
+
+    return {
+      ...step,
+      catalogSkillId: matchedCatalogSkill?.skill_id || null,
+      matchedMentors
+    };
+  });
 
   return res.status(200).json({
     success: true,
-    message: "Learning roadmap created.",
+    message: aiResult.source === "sample"
+      ? "Sample learning roadmap loaded (Gemini API unavailable)."
+      : "AI learning roadmap generated.",
     data: {
-      goal,
-      skills: roadmap.skills.slice(0, 8).map((skill) => ({
-        name: skill.name.slice(0, 80),
-        reason: skill.reason.slice(0, 200)
-      }))
+      source: aiResult.source,
+      roadmap: {
+        ...aiResult.roadmap,
+        steps: enrichedSteps
+      }
     }
   });
 }

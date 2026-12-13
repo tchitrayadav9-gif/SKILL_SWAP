@@ -1,85 +1,121 @@
-# SkillSwap
+# SkillSwap — Peer-to-Peer Student Skill Exchange Platform
 
-SkillSwap is a beginner-friendly MERN web app where students teach each other skills for free. MongoDB stores student accounts and swaps; SQLite stores the skill catalog.
+SkillSwap is a beginner-friendly, full-stack MERN web application where college students teach and learn skills from each other for free. It combines **MongoDB Atlas** (via **Mongoose** and the **native MongoDB driver**) with **SQLite** (via **`sqlite3`**), **Node.js Streams & Buffers**, **Multer PDF uploads**, and **Google Gemini AI** learning roadmaps.
 
-## What is included
+---
 
-- Student registration and login with bcrypt password hashing and JWTs
-- Skill profiles, reciprocal matching, swap requests, Google Meet links, and reviews
-- PDF notes (up to 5 MB) with private download access
-- Admin tools for managing students and swap posts, importing skill CSVs, and viewing MongoDB statistics
-- Gemini-generated, ordered skill roadmaps
-- Responsive React pages built with Vite, React Router, Axios, and plain CSS
+## Architecture Overview
 
-## Requirements
+1. **Presentation Layer (`client/`)**: React 19 (Vite), React Router DOM, Axios, Lucide React icons, and plain CSS3 with CSS variables.
+2. **Application Layer (`server/`)**: Node.js + Express.js REST APIs, JWT & bcrypt authentication, custom middleware (`logger`, `verifyToken`, `allowRoles`, `validateAuth`, `rateLimit`, `errorHandler`), Node.js `fs` / `fs/promises`, Streams (`Readable`, `Writable`, `Transform`, `PassThrough`, `pipeline`), and backend-only Gemini AI calls.
+3. **Database Layer**:
+   - **MongoDB Atlas (Primary)**:
+     - **Mongoose** (`server/config/mongo.js`) for `User`, `SwapRequest`, `Review`, and `Note`.
+     - **Native `mongodb` Driver** (`server/config/nativeMongo.js`) for `GET /api/admin/stats` aggregations.
+   - **SQLite** (`server/config/sqlite.js`): Relational `categories` and `skills` tables with `PRIMARY KEY`, `FOREIGN KEY` (`PRAGMA foreign_keys = ON`), `UNIQUE`, `NOT NULL`, `CHECK` constraints, `INNER JOIN` queries, and transactions.
 
-- Node.js 22.12 or newer
-- MongoDB Atlas database and a MongoDB connection string
-- A Gemini API key to use the AI roadmap (optional)
+---
 
-## Start the backend
+## Folder Structure
 
-Open a terminal in `server` and run:
+- `client/` — React + Vite frontend (`components/`, `context/`, `pages/public|student|admin/`, `routes/`, `services/`, `styles/`)
+- `server/`
+  - `config/` — `mongo.js`, `sqlite.js`, `nativeMongo.js`
+  - `models/` — `User.js`, `SwapRequest.js`, `Review.js`, `Note.js`
+  - `controllers/` — Request handlers for auth, skills/categories, users/profiles, swaps, reviews, notes, csv, admin, and AI roadmaps
+  - `routes/` — Modular Express routers
+  - `middleware/` — `logger.js`, `auth.js`, `validateAuth.js`, `upload.js`, `rateLimit.js`, `cors.js`, `errorHandler.js`
+  - `services/` — `matchingService.js`, `geminiService.js`
+  - `scripts/` — `seedSkills.js`, `seedAdmin.js`
+  - `utils/` — `logError.js`, `fsExamples.js`
+  - `data/` — `skills.csv` (CSV import sample), `app-info.txt` (callback `fs` demo)
+- `postman/` — Complete Postman collection & local environment JSON
 
+---
+
+## Setup Instructions
+
+### 1. Prerequisites
+- Node.js `>= 22`
+- MongoDB Atlas cluster & connection string (ensure your current IP is added in **Atlas → Network Access**)
+- Optional: Google Gemini API key (`GEMINI_API_KEY`) for live AI roadmaps (falls back to a clearly labeled sample roadmap if omitted)
+
+### 2. Backend Setup (`server/`)
 ```powershell
+cd server
 npm install
 Copy-Item .env.example .env
 ```
+Edit `server/.env`:
+- `MONGO_URI`: your MongoDB Atlas connection string
+- `JWT_SECRET`: random string of at least 32 characters
+- `ADMIN_EMAIL` & `ADMIN_PASSWORD`: initial administrator credentials (password 12–72 chars)
+- `GEMINI_API_KEY` & `GEMINI_MODEL=gemini-2.5-flash` (optional)
 
-Edit `server/.env` on your computer. Set `MONGO_URI` to your Atlas connection string and set `JWT_SECRET` to a random secret of at least 32 characters. To use roadmaps, set `GEMINI_API_KEY` too. Keep this file private; `.env` files are ignored by Git.
-`CLIENT_ORIGIN` can be a comma-separated list of frontend origins; it defaults to both local Vite addresses shown above.
-
-Start the API:
-
+Seed the SQLite skills and create the initial administrator:
 ```powershell
+npm run seed:skills
+npm run seed:admin
 npm run dev
 ```
+The backend runs at `http://localhost:5000`.
 
-The API listens on `http://localhost:5000`. It initializes and seeds the SQLite skill catalog, connects to MongoDB, and only then starts accepting requests.
-
-## Start the frontend
-
-Open a second terminal in `client` and run:
-
+### 3. Frontend Setup (`client/`)
 ```powershell
+cd client
 npm install
 Copy-Item .env.example .env
 npm run dev
 ```
+Open the Vite URL printed in the terminal (`http://localhost:5173`).
 
-Open the Vite URL printed in the terminal (usually `http://localhost:5173`). `VITE_API_URL` defaults to `http://localhost:5000/api`.
+---
 
-## First admin account
+## Key Features & Backend Concepts
 
-Public registration deliberately creates students only. To promote a trusted account, register it first, then update that user's `role` to `admin` in the MongoDB Atlas `users` collection. Leave `isActive` set to `true`. Sign out and back in; protected requests load the current role from MongoDB. Do not add a public admin-registration flow.
+- **Authentication & Authorization**: `bcrypt` password hashing, `JWT` Bearer tokens (`JWT_EXPIRES_IN`), `verifyToken` active-account check, `allowRoles("student" | "admin")`, and login/AI rate limiting. Public registration creates students only.
+- **Rule-Based Matching**: Computes $\text{Match Score} = \frac{100 \times \text{Total Matched Skills}}{\text{Total Relevant Desired Skills}}$ and prioritizes mutual matches.
+- **Swaps, Sessions & Reviews**: Validated status transitions (`pending` → `accepted` / `rejected` / `cancelled` → dual-confirmed `completed`), Google Meet link validation, and completed-only reviews.
+- **PDF Notes & Streams**: Multer `.pdf` upload (5 MB max), Buffer `%PDF-` signature validation, `fs.createReadStream` + `PassThrough` byte counter + `pipeline()` downloads, and `fs/promises` error logging (`server/logs/error.log`).
+- **CSV Skill Import**: Streaming `csv-parse` + custom `Transform` stream + SQLite transaction.
+- **Native MongoDB Driver Stats**: `GET /api/admin/stats` uses `MongoClient` (`countDocuments`, `aggregate`, `$match`, `$group`, `$avg`).
 
-## Main API routes
+---
 
-All responses use `{ "success": true|false, "message": "...", "data": ... }`.
+## API Overview
 
-| Route | Purpose |
+All JSON responses follow `{ "success": true|false, "message": "...", "data": {} }`.
+
+| Area | Endpoints |
 | --- | --- |
-| `POST /api/auth/register` | Register a student |
-| `POST /api/auth/login` | Log in and get a bearer token |
-| `GET /api/auth/me` | Get the signed-in account |
-| `GET /api/skills?q=&categoryId=&sort=` | Search and filter catalog |
-| `GET /api/skills/matches?q=&skillId=&sort=` | Find reciprocal matches |
-| `GET/PUT /api/users/me` | Read or update your profile |
-| `POST/GET /api/swaps` | Send or list swap requests |
-| `PATCH /api/swaps/:id` | Accept, reject, complete, or add a Meet link |
-| `POST /api/swaps/:id/reviews` | Review a completed swap |
-| `GET/POST /api/notes` | List or upload PDF notes |
-| `GET /api/notes/:id/download` | Download a note you own |
-| `POST /api/skills/import/csv` | Admin import; send raw CSV as `text/csv` |
-| `GET /api/admin/stats` | Admin statistics using the native MongoDB driver |
-| `POST /api/roadmaps` | Create an AI skill roadmap |
+| Health & Info | `GET /api/health`, `GET /api/app-info` |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
+| Catalog | `GET/POST/PUT/DELETE /api/categories`, `GET/POST/PUT/DELETE /api/skills` |
+| Students & Profile | `GET/PUT /api/profile`, `GET /api/students`, `GET /api/students/matches`, `GET /api/students/:id` |
+| Swaps & Sessions | `POST/GET /api/swaps`, `GET /api/swaps/:id`, `PATCH /api/swaps/:id/(accept\|reject\|cancel\|session\|complete)` |
+| Reviews | `POST /api/reviews`, `GET /api/reviews/student/:id` |
+| Notes | `POST /api/notes/upload`, `GET /api/notes`, `GET /api/notes/:id/download`, `DELETE /api/notes/:id` |
+| AI Roadmap | `POST /api/ai/roadmap` |
+| Admin | `GET /api/admin/stats`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/status`, `GET /api/admin/swaps`, `GET /api/admin/notes`, `DELETE /api/admin/notes/:id`, `POST /api/admin/skills/import` |
 
-For private endpoints, set `Authorization: Bearer <token>`. PDF uploads use the raw PDF body with `Content-Type: application/pdf` and a `title` query parameter. CSV imports use the `category,skill` header; see [server/data/skills.csv](./server/data/skills.csv).
+---
 
-## Beginner notes
+## Testing
 
-- SQLite uses parameterized SQL queries and a category/skill `JOIN` in `server/config/sqlite.js`.
-- PDF uploads are streamed through a PDF-signature check and a byte counter before saving. CSV import uses a streaming parser and writes rows in a SQLite transaction.
-- `server/utils/logError.js` uses `fs/promises` for error logs. `server/examples/fsExamples.js` shows synchronous and callback-style file reads.
-- The React app keeps the JWT in browser local storage. For a real public deployment, use HTTPS and consider secure, httpOnly cookies.
-- Uploaded PDFs and error logs are local files and are intentionally excluded from Git.
+1. **Automated Unit Tests (`server/`)**:
+   ```powershell
+   npm test --prefix server
+   ```
+2. **Frontend Production Build (`client/`)**:
+   ```powershell
+   npm run build --prefix client
+   ```
+3. **Postman Testing**:
+   Import `postman/SkillSwap.postman_collection.json` and `postman/SkillSwap.postman_environment.json` into Postman and run Phases 1 through 7 in order.
+
+---
+
+## Deployment Notes
+
+- **Frontend**: Deploy `client/` to Vercel with `VITE_API_URL` pointing to your deployed backend URL.
+- **Backend**: Deploy `server/` to a Node.js host that provides a **persistent disk** (for `server/database/skills.db` and `server/uploads/notes/`), set `CLIENT_URL` to your frontend domain, and configure all environment variables securely. Avoid ephemeral serverless filesystems for SQLite and local PDF storage.

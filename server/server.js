@@ -97,6 +97,7 @@ app.use("/api/swaps", swapRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/notes", noteRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/ai", roadmapRoutes);
 app.use("/api/roadmaps", roadmapRoutes);
 
 // 404 fallback for unmatched routes

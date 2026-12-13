@@ -20,6 +20,7 @@ const { createToken } = require("../controllers/authController");
 const { calculateMatchScore } = require("../services/matchingService");
 const { parseSessionInput, validateMeetLink } = require("../controllers/swapController");
 const { readSmallTextFileSync, readTextFileWithCallback } = require("../utils/fsExamples");
+const { buildSampleRoadmap, validateRoadmapPayload } = require("../services/geminiService");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const express = require("express");
@@ -271,4 +272,15 @@ test("swap validation accepts valid Google Meet links and session details, rejec
     () => parseSessionInput({ sessionDuration: 5 }),
     (error) => error.statusCode === 400
   );
+});
+
+test("AI roadmap validator checks structured schema and sample fallback provides ordered steps", () => {
+  const sample = buildSampleRoadmap({
+    goal: "I want to become a full-stack web developer in three months",
+    experienceLevel: "Beginner",
+    preferredDuration: "3 months"
+  });
+  assert.equal(validateRoadmapPayload(sample), true);
+  assert.ok(sample.steps.length >= 4);
+  assert.equal(validateRoadmapPayload({ steps: [{ skill: "" }] }), false);
 });

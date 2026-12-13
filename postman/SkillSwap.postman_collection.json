@@ -645,6 +645,49 @@
           }
         }
       ]
+    },
+    {
+      "name": "Phase 7 - AI Learning Roadmap",
+      "item": [
+        {
+          "name": "Generate AI Learning Roadmap",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goal\": \"I want to become a full-stack web developer in three months\",\n  \"experienceLevel\": \"Beginner\",\n  \"availableTime\": \"8 hours/week\",\n  \"preferredDuration\": \"3 months\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ai/roadmap",
+              "host": ["{{baseUrl}}"],
+              "path": ["ai", "roadmap"]
+            }
+          }
+        },
+        {
+          "name": "AI Roadmap Invalid Goal (400 Test)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goal\": \"hi\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ai/roadmap",
+              "host": ["{{baseUrl}}"],
+              "path": ["ai", "roadmap"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
