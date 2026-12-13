@@ -1,15 +1,19 @@
+const fs = require("node:fs");
 const path = require("node:path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
+const mongoose = require("mongoose");
 const connectMongo = require("./config/mongo");
 const {
+  checkSqliteHealth,
   closeSqlite,
   initializeSqlite
 } = require("./config/sqlite");
 const errorHandler = require("./middleware/errorHandler");
 const requestLogger = require("./middleware/logger");
 const createCorsMiddleware = require("./middleware/cors");
+
 const authRoutes = require("./routes/authRoutes");
 const skillRoutes = require("./routes/skillRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -21,9 +25,45 @@ const roadmapRoutes = require("./routes/roadmapRoutes");
 const app = express();
 const port = process.env.PORT || 5000;
 
+// Synchronous fs example (runs ONCE during startup, never inside request handlers
+// because sync operations block Node's event loop).
+for (const folder of ["logs", "uploads", "database"]) {
+  const dirPath = path.join(__dirname, folder);
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, { recursive: true });
+  }
+}
+
+// Built-in and third-party middleware
 app.use(createCorsMiddleware());
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
+
+// Health-check endpoint verifying both MongoDB Atlas and SQLite connections
+app.get("/api/health", async (req, res, next) => {
+  try {
+    const mongoConnected = mongoose.connection.readyState === 1;
+    const sqliteConnected = await checkSqliteHealth();
+    const statusCode = mongoConnected && sqliteConnected ? 200 : 503;
+
+    return res.status(statusCode).json({
+      success: mongoConnected && sqliteConnected,
+      message: mongoConnected && sqliteConnected
+        ? "SkillSwap API and databases are healthy."
+        : "One or more databases are disconnected.",
+      data: {
+        mongo: mongoConnected ? "connected" : "disconnected",
+        sqlite: sqliteConnected ? "connected" : "disconnected",
+        timestamp: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Modular API routers
 app.use("/api/auth", authRoutes);
 app.use("/api/skills", skillRoutes);
 app.use("/api/users", userRoutes);
@@ -32,14 +72,7 @@ app.use("/api/notes", noteRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/roadmaps", roadmapRoutes);
 
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "SkillSwap API is ready.",
-    data: { mongo: "connected", sqlite: "connected" }
-  });
-});
-
+// 404 fallback for unmatched routes
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -47,6 +80,7 @@ app.use((req, res) => {
   });
 });
 
+// Central error handler (must be registered last)
 app.use(errorHandler);
 
 async function startServer() {
@@ -56,23 +90,23 @@ async function startServer() {
     throw new Error("JWT_SECRET must be set to a random value of at least 32 characters.");
   }
 
+  // Initialize both databases before opening the HTTP port.
   try {
     await initializeSqlite();
     await connectMongo();
   } catch (error) {
-    await closeSqlite();
+    await closeSqlite().catch(() => {});
     throw error;
   }
 
   const server = app.listen(port, () => {
-    console.log(`SkillSwap API listening on port ${port}.`);
+    console.log(`SkillSwap API listening on http://localhost:${port}`);
   });
 
   async function stopServer() {
     server.close(async () => {
       try {
         await closeSqlite();
-        const mongoose = require("mongoose");
         await mongoose.disconnect();
         console.log("SkillSwap API shut down cleanly.");
       } catch (error) {

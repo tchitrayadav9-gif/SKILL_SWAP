@@ -24,20 +24,21 @@ before(async () => {
 });
 
 after(async () => {
-  sqlite.closeSqlite();
+  await sqlite.closeSqlite();
   await fs.rm(testDatabasePath, { force: true });
 });
 
-test("SQLite seeds the catalog, joins categories, searches safely, and enforces foreign keys", () => {
-  const skills = sqlite.getSkillsWithCategories({ q: "javascript" });
+test("SQLite seeds the catalog, joins categories, searches safely, and enforces foreign keys", async () => {
+  const skills = await sqlite.getSkillsWithCategories({ q: "javascript" });
   assert.equal(skills.length, 1);
-  assert.equal(skills[0].category_name, "Technology");
-  assert.ok(sqlite.listCategories().length >= 4);
-  assert.throws(() => {
-    sqlite.getDatabase()
-      .prepare("INSERT INTO skills (category_id, name) VALUES (?, ?)")
-      .run(999999, "Missing category skill");
-  });
+  assert.equal(skills[0].category_name, "Programming");
+  assert.ok((await sqlite.listCategories()).length >= 10);
+  await assert.rejects(
+    sqlite.runQuery(
+      "INSERT INTO skills (category_id, skill_name) VALUES (?, ?)",
+      [999999, "Missing category skill"]
+    )
+  );
 });
 
 test("registration validation allows only the expected fields and rejects weak input", () => {
@@ -47,6 +48,10 @@ test("registration validation allows only the expected fields and rejects weak i
       name: "Student One",
       email: "student@example.com",
       password: "passphrase-123",
+      confirmPassword: "passphrase-123",
+      collegeName: "Example College",
+      department: "Computer Science",
+      academicYear: "Second year",
       role: "admin"
     }
   }, {}, (error) => { validationError = error; });

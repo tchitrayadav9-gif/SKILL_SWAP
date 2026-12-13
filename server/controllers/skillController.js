@@ -20,7 +20,7 @@ function invalidInput(message) {
   return error;
 }
 
-function listSkills(req, res) {
+async function listSkills(req, res) {
   const categoryId = req.query.categoryId ? Number(req.query.categoryId) : null;
   if (categoryId !== null && (!Number.isInteger(categoryId) || categoryId < 1)) {
     throw invalidInput("categoryId must be a positive integer.");
@@ -31,7 +31,7 @@ function listSkills(req, res) {
     throw invalidInput("sort must be name or newest.");
   }
 
-  const skills = getSkillsWithCategories({
+  const skills = await getSkillsWithCategories({
     categoryId,
     q: typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "",
     sort
@@ -43,11 +43,11 @@ function listSkills(req, res) {
   });
 }
 
-function getCategories(req, res) {
+async function getCategories(req, res) {
   return res.status(200).json({
     success: true,
     message: "Skill categories loaded.",
-    data: { categories: listCategories() }
+    data: { categories: await listCategories() }
   });
 }
 
@@ -104,7 +104,7 @@ async function getMatches(req, res) {
     ...candidate.skillsWanted
   ]))];
   const skillMap = new Map(
-    getSkillsWithCategories().filter((skill) => skillIds.includes(skill.id))
+    (await getSkillsWithCategories()).filter((skill) => skillIds.includes(skill.id))
       .map((skill) => [skill.id, skill.name])
   );
 
@@ -123,20 +123,20 @@ async function getMatches(req, res) {
   });
 }
 
-function createCategory(req, res) {
+async function createCategory(req, res) {
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   if (!name) {
     throw invalidInput("Category name is required.");
   }
   try {
-    const result = addCategory(name.slice(0, 80));
+    const result = await addCategory(name.slice(0, 80));
     return res.status(201).json({
       success: true,
       message: "Category created.",
       data: { id: result.lastInsertRowid }
     });
   } catch (error) {
-    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+    if (error.code === "SQLITE_CONSTRAINT_UNIQUE" || String(error.message).includes("UNIQUE")) {
       error.statusCode = 409;
       error.message = "That category already exists.";
     }
@@ -144,7 +144,7 @@ function createCategory(req, res) {
   }
 }
 
-function createSkill(req, res) {
+async function createSkill(req, res) {
   const body = req.body || {};
   const categoryId = Number(body.categoryId);
   const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -152,22 +152,22 @@ function createSkill(req, res) {
     throw invalidInput("Provide a valid categoryId and a skill name up to 80 characters.");
   }
   try {
-    if (findSkillByName(name, categoryId)) {
+    if (await findSkillByName(name)) {
       const error = new Error("That skill already exists.");
       error.statusCode = 409;
       throw error;
     }
-    const result = addSkill(categoryId, name);
+    const result = await addSkill(categoryId, name);
     return res.status(201).json({
       success: true,
       message: "Skill created.",
       data: { id: result.lastInsertRowid }
     });
   } catch (error) {
-    if (error.code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+    if (error.code === "SQLITE_CONSTRAINT_FOREIGNKEY" || String(error.message).includes("FOREIGN KEY")) {
       error.statusCode = 400;
       error.message = "The selected category does not exist.";
-    } else if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+    } else if (error.code === "SQLITE_CONSTRAINT_UNIQUE" || String(error.message).includes("UNIQUE")) {
       error.statusCode = 409;
       error.message = "That skill already exists in this category.";
     }
@@ -183,7 +183,7 @@ function parseId(id, label) {
   return numericId;
 }
 
-function updateSkillById(req, res) {
+async function updateSkillById(req, res) {
   const id = parseId(req.params.id, "Skill ID");
   const body = req.body || {};
   const categoryId = Number(body.categoryId);
@@ -191,7 +191,7 @@ function updateSkillById(req, res) {
   if (!Number.isInteger(categoryId) || categoryId < 1 || !name || name.length > 80) {
     throw invalidInput("Provide a valid categoryId and a skill name up to 80 characters.");
   }
-  const result = updateSkill(id, categoryId, name);
+  const result = await updateSkill(id, categoryId, name);
   if (!result.changes) {
     return res.status(404).json({ success: false, message: "Skill was not found." });
   }
@@ -200,26 +200,26 @@ function updateSkillById(req, res) {
 
 async function removeSkill(req, res) {
   const id = parseId(req.params.id, "Skill ID");
-  if (!getSkillsByIds([id]).length) {
+  if (!(await getSkillsByIds([id])).length) {
     return res.status(404).json({ success: false, message: "Skill was not found." });
   }
   await User.updateMany({}, {
     $pull: { skillsKnown: id, skillsWanted: id }
   });
-  const result = deleteSkill(id);
+  const result = await deleteSkill(id);
   if (!result.changes) {
     return res.status(404).json({ success: false, message: "Skill was not found." });
   }
   return res.status(200).json({ success: true, message: "Skill deleted.", data: {} });
 }
 
-function updateCategoryById(req, res) {
+async function updateCategoryById(req, res) {
   const id = parseId(req.params.id, "Category ID");
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   if (!name || name.length > 80) {
     throw invalidInput("Category name must be between 1 and 80 characters.");
   }
-  const result = updateCategory(id, name);
+  const result = await updateCategory(id, name);
   if (!result.changes) {
     return res.status(404).json({ success: false, message: "Category was not found." });
   }
@@ -228,13 +228,13 @@ function updateCategoryById(req, res) {
 
 async function removeCategory(req, res) {
   const id = parseId(req.params.id, "Category ID");
-  const skillIds = getSkillsWithCategories({ categoryId: id }).map((skill) => skill.id);
+  const skillIds = (await getSkillsWithCategories({ categoryId: id })).map((skill) => skill.id);
   if (skillIds.length) {
     await User.updateMany({}, {
       $pull: { skillsKnown: { $in: skillIds }, skillsWanted: { $in: skillIds } }
     });
   }
-  const result = deleteCategory(id);
+  const result = await deleteCategory(id);
   if (!result.changes) {
     return res.status(404).json({ success: false, message: "Category was not found." });
   }
@@ -242,7 +242,7 @@ async function removeCategory(req, res) {
 }
 
 async function exportSkillsCsv(req, res) {
-  const skills = getSkillsWithCategories();
+  const skills = await getSkillsWithCategories();
   const source = Readable.from([{ header: true }, ...skills]);
   const csvFormatter = new Transform({
     writableObjectMode: true,

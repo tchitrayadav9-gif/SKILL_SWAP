@@ -2,10 +2,9 @@ const { Writable, PassThrough } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { parse } = require("csv-parse");
 const {
-  addCategory,
-  addSkill,
-  findSkillByName,
-  getDatabase
+  getQuery,
+  runInTransaction,
+  runQuery
 } = require("../config/sqlite");
 
 const maxCsvBytes = 2 * 1024 * 1024;
@@ -78,37 +77,42 @@ async function importSkillsCsv(req, res) {
     throw httpError(400, "CSV file has no skill rows.");
   }
 
-  const db = getDatabase();
-  const importRows = db.transaction((records) => {
-    const findCategory = db.prepare("SELECT id FROM categories WHERE name = ? COLLATE NOCASE");
-    const insertCategory = db.prepare("INSERT INTO categories (name) VALUES (?)");
-    const findSkill = db.prepare("SELECT id FROM skills WHERE category_id = ? AND name = ? COLLATE NOCASE");
-    const insertSkill = db.prepare("INSERT INTO skills (category_id, name) VALUES (?, ?)");
-    let added = 0;
-
-    for (const row of records) {
-      let category = findCategory.get(row.category);
-      if (!category) {
-        const result = insertCategory.run(row.category);
-        category = { id: result.lastInsertRowid };
-      }
-      if (!findSkill.get(category.id, row.skill)) {
-        insertSkill.run(category.id, row.skill);
-        added += 1;
-      }
-    }
-    return added;
-  });
-
   try {
-    const added = importRows(rows);
+    const added = await runInTransaction(async () => {
+      let count = 0;
+      for (const row of rows) {
+        let category = await getQuery(
+          "SELECT category_id FROM categories WHERE category_name = ? COLLATE NOCASE",
+          [row.category]
+        );
+        if (!category) {
+          const result = await runQuery(
+            "INSERT INTO categories (category_name) VALUES (?)",
+            [row.category]
+          );
+          category = { category_id: result.lastID };
+        }
+        const existingSkill = await getQuery(
+          "SELECT skill_id FROM skills WHERE skill_name = ? COLLATE NOCASE",
+          [row.skill]
+        );
+        if (!existingSkill) {
+          await runQuery(
+            "INSERT INTO skills (category_id, skill_name) VALUES (?, ?)",
+            [category.category_id, row.skill]
+          );
+          count += 1;
+        }
+      }
+      return count;
+    });
     return res.status(200).json({
       success: true,
       message: "Skill CSV imported.",
       data: { rowsRead: rows.length, skillsAdded: added }
     });
   } catch (error) {
-    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+    if (error.code === "SQLITE_CONSTRAINT" || String(error.message).includes("UNIQUE")) {
       throw httpError(409, "CSV contains duplicate category or skill values.");
     }
     throw error;

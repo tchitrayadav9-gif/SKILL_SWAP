@@ -29,7 +29,14 @@ function profileResponse(user, knownSkills, wantedSkills, rating) {
   return {
     id: user.id,
     name: user.name,
+    email: user.email,
+    collegeName: user.collegeName,
+    department: user.department,
+    academicYear: user.academicYear,
     bio: user.bio,
+    availability: user.availability,
+    preferredLearningMode: user.preferredLearningMode,
+    profilePicture: user.profilePicture,
     skillsKnown: knownSkills,
     skillsWanted: wantedSkills,
     rating
@@ -42,10 +49,10 @@ async function getMyProfile(req, res) {
     return res.status(404).json({ success: false, message: "User account was not found." });
   }
 
-  const [knownSkills, wantedSkills] = [
+  const [knownSkills, wantedSkills] = await Promise.all([
     getSkillsByIds(user.skillsKnown),
     getSkillsByIds(user.skillsWanted)
-  ];
+  ]);
   const rating = await getRating(user._id);
   return res.status(200).json({
     success: true,
@@ -55,22 +62,62 @@ async function getMyProfile(req, res) {
 }
 
 async function updateMyProfile(req, res) {
-  const { bio, skillsKnown, skillsWanted } = req.body || {};
+  const {
+    bio,
+    skillsKnown,
+    skillsWanted,
+    collegeName,
+    department,
+    academicYear,
+    availability,
+    preferredLearningMode,
+    profilePicture
+  } = req.body || {};
   validateSkillIds(skillsKnown, "skillsKnown");
   validateSkillIds(skillsWanted, "skillsWanted");
   if (typeof bio !== "string" || bio.length > 500) {
     throw invalidInput("bio must be a string no longer than 500 characters.");
   }
+  if (typeof collegeName !== "string" || collegeName.trim().length < 2 || collegeName.trim().length > 120) {
+    throw invalidInput("collegeName must be between 2 and 120 characters.");
+  }
+  if (typeof department !== "string" || department.trim().length < 2 || department.trim().length > 80) {
+    throw invalidInput("department must be between 2 and 80 characters.");
+  }
+  if (typeof academicYear !== "string" || academicYear.trim().length < 1 || academicYear.trim().length > 30) {
+    throw invalidInput("academicYear is required.");
+  }
+  if (typeof availability !== "string" || availability.length > 300) {
+    throw invalidInput("availability must be a string no longer than 300 characters.");
+  }
+  if (!["", "Online", "In person", "Hybrid"].includes(preferredLearningMode)) {
+    throw invalidInput("preferredLearningMode must be Online, In person, Hybrid, or empty.");
+  }
+  if (typeof profilePicture !== "string" || profilePicture.length > 500) {
+    throw invalidInput("profilePicture must be a string no longer than 500 characters.");
+  }
 
   const selectedIds = [...new Set([...skillsKnown, ...skillsWanted])];
-  const selectedSkills = getSkillsByIds(selectedIds);
+  const selectedSkills = await getSkillsByIds(selectedIds);
   if (selectedSkills.length !== selectedIds.length) {
     throw invalidInput("One or more selected skills do not exist.");
   }
 
   const user = await User.findByIdAndUpdate(
     req.user.id,
-    { $set: { bio: bio.trim(), skillsKnown, skillsWanted } },
+    {
+      $set: {
+        bio: bio.trim(),
+        skillsKnown,
+        skillsWanted,
+        collegeName: collegeName.trim(),
+        department: department.trim(),
+        academicYear: academicYear.trim(),
+        availability: availability.trim(),
+        preferredLearningMode,
+        profilePicture: profilePicture.trim()
+      }
+    },
     { new: true, runValidators: true }
   );
   if (!user) {
@@ -97,11 +144,16 @@ async function getPublicProfile(req, res) {
     return res.status(400).json({ success: false, message: "Invalid user ID." });
   }
   const user = await User.findOne({ _id: req.params.id, isActive: { $ne: false } })
-    .select("name bio skillsKnown skillsWanted");
+    .select("name bio collegeName department academicYear availability preferredLearningMode skillsKnown skillsWanted");
   if (!user) {
     return res.status(404).json({ success: false, message: "User account was not found." });
   }
   const rating = await getRating(user._id);
+
+  const [knownSkills, wantedSkills] = await Promise.all([
+    getSkillsByIds(user.skillsKnown),
+    getSkillsByIds(user.skillsWanted)
+  ]);
 
   return res.status(200).json({
     success: true,
@@ -109,8 +161,8 @@ async function getPublicProfile(req, res) {
     data: {
       user: profileResponse(
         user,
-        getSkillsByIds(user.skillsKnown),
-        getSkillsByIds(user.skillsWanted),
+        knownSkills,
+        wantedSkills,
         rating
       )
     }

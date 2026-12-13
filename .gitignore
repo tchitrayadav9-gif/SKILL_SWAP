@@ -7,6 +7,8 @@ node_modules/
 # Local databases, uploads, and logs
 server/data/*.sqlite
 server/data/*.sqlite-*
+server/database/*.db
+server/database/*.sqlite*
 server/uploads/
 server/logs/
 

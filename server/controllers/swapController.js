@@ -40,7 +40,7 @@ async function createSwap(req, res) {
     throw invalidInput("The selected skills do not form a matching exchange.");
   }
 
-  const skills = getSkillsByIds([offeredSkillId, wantedSkillId]);
+  const skills = await getSkillsByIds([offeredSkillId, wantedSkillId]);
   if (skills.length !== 2) {
     throw invalidInput("One or more selected skills are no longer available.");
   }
@@ -81,7 +81,7 @@ async function listSwaps(req, res) {
     swap.offeredSkillId,
     swap.wantedSkillId
   ]))];
-  const skillMap = new Map(getSkillsByIds(skillIds).map((skill) => [skill.id, skill.name]));
+  const skillMap = new Map((await getSkillsByIds(skillIds)).map((skill) => [skill.id, skill.name]));
 
   return res.status(200).json({
     success: true,
