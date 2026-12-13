@@ -371,6 +371,160 @@
           }
         }
       ]
+    },
+    {
+      "name": "Phase 4 - Requests, Sessions & Reviews",
+      "item": [
+        {
+          "name": "Send Swap Request (Student 1 -> Student 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.swap && json.data.swap._id) { pm.environment.set('swapId', json.data.swap._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toUserId\": \"{{studentTwoId}}\",\n  \"offeredSkillId\": 1,\n  \"wantedSkillId\": 6,\n  \"message\": \"Hi Priya! I can teach Python if you can teach me React.js.\",\n  \"sessionDate\": \"2026-12-20\",\n  \"sessionTime\": \"18:00\",\n  \"sessionDuration\": 60\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/swaps",
+              "host": ["{{baseUrl}}"],
+              "path": ["swaps"]
+            }
+          }
+        },
+        {
+          "name": "List My Swaps",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentTwoToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/swaps?direction=received",
+              "host": ["{{baseUrl}}"],
+              "path": ["swaps"],
+              "query": [{ "key": "direction", "value": "received" }]
+            }
+          }
+        },
+        {
+          "name": "Accept Swap Request (Student 2)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentTwoToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/swaps/{{swapId}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["swaps", "{{swapId}}", "accept"]
+            }
+          }
+        },
+        {
+          "name": "Update Session & Google Meet Link",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionDate\": \"2026-12-21\",\n  \"sessionTime\": \"19:00\",\n  \"sessionDuration\": 60,\n  \"meetLink\": \"https://meet.google.com/abc-defg-hij\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/swaps/{{swapId}}/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["swaps", "{{swapId}}", "session"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Meet Link (400 Test)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meetLink\": \"https://invalid-link.example.com/room\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/swaps/{{swapId}}/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["swaps", "{{swapId}}", "session"]
+            }
+          }
+        },
+        {
+          "name": "Confirm Completion (Student 1)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/swaps/{{swapId}}/complete",
+              "host": ["{{baseUrl}}"],
+              "path": ["swaps", "{{swapId}}", "complete"]
+            }
+          }
+        },
+        {
+          "name": "Confirm Completion (Student 2 -> Status becomes completed)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentTwoToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/swaps/{{swapId}}/complete",
+              "host": ["{{baseUrl}}"],
+              "path": ["swaps", "{{swapId}}", "complete"]
+            }
+          }
+        },
+        {
+          "name": "Submit Review (Student 1 -> Student 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"swapRequestId\": \"{{swapId}}\",\n  \"rating\": 5,\n  \"comment\": \"Priya explained React hooks very clearly!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"]
+            }
+          }
+        },
+        {
+          "name": "Get Student Reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/student/{{studentTwoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews", "student", "{{studentTwoId}}"]
+            }
+          }
+        }
+      ]
     }
   ]
 }

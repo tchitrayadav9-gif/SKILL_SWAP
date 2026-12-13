@@ -18,6 +18,7 @@ const { allowRoles, verifyToken } = require("../middleware/auth");
 const { createRateLimiter } = require("../middleware/rateLimit");
 const { createToken } = require("../controllers/authController");
 const { calculateMatchScore } = require("../services/matchingService");
+const { parseSessionInput, validateMeetLink } = require("../controllers/swapController");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const express = require("express");
@@ -229,4 +230,29 @@ test("matching service computes mutual scores, handles division by zero, and det
   );
   assert.equal(emptyWanted.matchPercentage, 0);
   assert.equal(emptyWanted.isMutual, false);
+});
+
+test("swap validation accepts valid Google Meet links and session details, rejects invalid ones", () => {
+  assert.equal(
+    validateMeetLink("https://meet.google.com/abc-defg-hij"),
+    "https://meet.google.com/abc-defg-hij"
+  );
+  assert.throws(
+    () => validateMeetLink("https://zoom.us/j/123456"),
+    (error) => error.statusCode === 400
+  );
+
+  const session = parseSessionInput({
+    sessionDate: "2026-12-20",
+    sessionTime: "17:30",
+    sessionDuration: 45
+  });
+  assert.ok(session.sessionDate instanceof Date);
+  assert.equal(session.sessionTime, "17:30");
+  assert.equal(session.sessionDuration, 45);
+
+  assert.throws(
+    () => parseSessionInput({ sessionDuration: 5 }),
+    (error) => error.statusCode === 400
+  );
 });
