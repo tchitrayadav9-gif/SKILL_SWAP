@@ -1,18 +1,8 @@
-category,skill
-Technology,JavaScript
-Technology,Python
-Technology,HTML & CSS
-Technology,Git
-Technology,SQL
-Creative,Graphic Design
-Creative,Photography
-Creative,Video Editing
-Creative,Drawing
-Academic,English Writing
-Academic,Public Speaking
-Academic,Mathematics
-Academic,Research
-Life Skills,Cooking
-Life Skills,Budgeting
-Life Skills,Time Management
-Life Skills,Study Skills
+category_name,skill_name,description,difficulty_level
+Programming,TypeScript,Typed superset of JavaScript for safer apps,Intermediate
+Web Development,Express.js,Fast minimalist web framework for Node.js,Intermediate
+Web Development,Next.js,React framework for server-rendered applications,Advanced
+Database Management,PostgreSQL,Open-source relational SQL database,Intermediate
+Data Science,Pandas,Python library for tabular data manipulation,Beginner
+Artificial Intelligence,Prompt Engineering,Designing effective prompts for LLMs,Beginner
+Career Development,Mock Interviews,Technical and HR interview practice,Beginner

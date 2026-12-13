@@ -1,0 +1,2 @@
+SkillSwap - Free Peer-to-Peer Student Skill Exchange Platform (v1.0)
+Built with React (Vite), Node.js, Express, MongoDB Atlas, SQLite, and Gemini AI.

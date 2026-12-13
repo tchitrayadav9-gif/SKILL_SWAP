@@ -19,6 +19,7 @@ const { createRateLimiter } = require("../middleware/rateLimit");
 const { createToken } = require("../controllers/authController");
 const { calculateMatchScore } = require("../services/matchingService");
 const { parseSessionInput, validateMeetLink } = require("../controllers/swapController");
+const { readSmallTextFileSync, readTextFileWithCallback } = require("../utils/fsExamples");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const express = require("express");
@@ -157,7 +158,7 @@ test("PDF stream validator accepts a split PDF signature and rejects non-PDF byt
 test("CSV import parses a streamed upload and skips duplicate skills", async () => {
   const createRequest = () => {
     const request = Readable.from([
-      Buffer.from('category,skill\r\n"Creative Arts","Watercolor, basics"\r\n')
+      Buffer.from('category_name,skill_name,description,difficulty_level\r\n"Creative Arts","Watercolor, basics","Painting fundamentals","Beginner"\r\n')
     ]);
     request.is = () => true;
     return request;
@@ -170,9 +171,24 @@ test("CSV import parses a streamed upload and skips duplicate skills", async () 
 
   await importSkillsCsv(createRequest(), response);
   assert.equal(response.statusCode, 200);
-  assert.equal(response.body.data.skillsAdded, 1);
+  assert.equal(response.body.data.imported, 1);
+  assert.equal(response.body.data.skipped, 0);
   await importSkillsCsv(createRequest(), response);
-  assert.equal(response.body.data.skillsAdded, 0);
+  assert.equal(response.body.data.imported, 0);
+  assert.equal(response.body.data.skipped, 1);
+});
+
+test("fs sync and callback examples read app-info.txt without error", async () => {
+  const syncText = readSmallTextFileSync();
+  assert.ok(syncText.includes("SkillSwap"));
+
+  const callbackText = await new Promise((resolve, reject) => {
+    readTextFileWithCallback(undefined, (error, content) => {
+      if (error) return reject(error);
+      return resolve(content);
+    });
+  });
+  assert.equal(callbackText, syncText);
 });
 
 test("rate limiter blocks excess login attempts with 429 and JWT respects JWT_EXPIRES_IN", () => {

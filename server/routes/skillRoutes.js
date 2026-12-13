@@ -15,6 +15,7 @@ const { getMatches } = require("../controllers/userController");
 const asyncHandler = require("../middleware/asyncHandler");
 const { allowRoles, verifyToken } = require("../middleware/auth");
 const { importSkillsCsv } = require("../controllers/csvController");
+const { uploadCsvMiddleware } = require("../middleware/upload");
 
 const router = express.Router();
 
@@ -26,7 +27,7 @@ router.get("/export/csv", verifyToken, allowRoles("admin"), asyncHandler(exportS
 router.post("/categories", verifyToken, allowRoles("admin"), asyncHandler(createCategory));
 router.put("/categories/:id", verifyToken, allowRoles("admin"), asyncHandler(updateCategoryById));
 router.delete("/categories/:id", verifyToken, allowRoles("admin"), asyncHandler(removeCategory));
-router.post("/import/csv", verifyToken, allowRoles("admin"), asyncHandler(importSkillsCsv));
+router.post("/import/csv", verifyToken, allowRoles("admin"), uploadCsvMiddleware.single("file"), asyncHandler(importSkillsCsv));
 
 router.get("/:id", asyncHandler(getSkillDetails));
 router.post("/", verifyToken, allowRoles("admin"), asyncHandler(createSkill));

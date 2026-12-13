@@ -6,10 +6,15 @@ const express = require("express");
 const mongoose = require("mongoose");
 const connectMongo = require("./config/mongo");
 const {
+  closeNativeMongo,
+  connectNativeMongo
+} = require("./config/nativeMongo");
+const {
   checkSqliteHealth,
   closeSqlite,
   initializeSqlite
 } = require("./config/sqlite");
+const { readTextFileWithCallback } = require("./utils/fsExamples");
 const errorHandler = require("./middleware/errorHandler");
 const requestLogger = require("./middleware/logger");
 const createCorsMiddleware = require("./middleware/cors");
@@ -67,6 +72,20 @@ app.get("/api/health", async (req, res, next) => {
   }
 });
 
+// Callback fs example: reads server/data/app-info.txt via fs.readFile callback.
+app.get("/api/app-info", (req, res, next) => {
+  readTextFileWithCallback(undefined, (error, content) => {
+    if (error) {
+      return next(error);
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Application info loaded.",
+      data: { info: content.trim() }
+    });
+  });
+});
+
 // Modular API routers
 app.use("/api/auth", authRoutes);
 app.use("/api/categories", categoryRoutes);
@@ -98,11 +117,13 @@ async function startServer() {
     throw new Error("JWT_SECRET must be set to a random value of at least 32 characters.");
   }
 
-  // Initialize both databases before opening the HTTP port.
+  // Initialize SQLite, Mongoose, and Native MongoDB client before opening the HTTP port.
   try {
     await initializeSqlite();
     await connectMongo();
+    await connectNativeMongo();
   } catch (error) {
+    await closeNativeMongo().catch(() => {});
     await closeSqlite().catch(() => {});
     throw error;
   }
@@ -115,6 +136,7 @@ async function startServer() {
     server.close(async () => {
       try {
         await closeSqlite();
+        await closeNativeMongo();
         await mongoose.disconnect();
         console.log("SkillSwap API shut down cleanly.");
       } catch (error) {

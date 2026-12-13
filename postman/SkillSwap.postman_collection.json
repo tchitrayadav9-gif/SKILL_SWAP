@@ -525,6 +525,126 @@
           }
         }
       ]
+    },
+    {
+      "name": "Phase 5 - Notes, Streams & Admin Stats",
+      "item": [
+        {
+          "name": "Upload PDF Note (Multipart)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.note && json.data.note.id) { pm.environment.set('noteId', json.data.note.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Python Basics Cheatsheet", "type": "text" },
+                { "key": "description", "value": "Loops, lists, functions, and dictionaries.", "type": "text" },
+                { "key": "skillId", "value": "1", "type": "text" },
+                { "key": "file", "type": "file", "src": "" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/notes/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["notes", "upload"]
+            }
+          }
+        },
+        {
+          "name": "List Notes (Search & Sort)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/notes?search=python&sort=downloads",
+              "host": ["{{baseUrl}}"],
+              "path": ["notes"],
+              "query": [
+                { "key": "search", "value": "python" },
+                { "key": "sort", "value": "downloads" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download Note PDF (Stream + PassThrough)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/notes/{{noteId}}/download",
+              "host": ["{{baseUrl}}"],
+              "path": ["notes", "{{noteId}}", "download"]
+            }
+          }
+        },
+        {
+          "name": "Admin Import Skills CSV (Multipart or raw text/csv)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "server/data/skills.csv" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/skills/import",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "skills", "import"]
+            }
+          }
+        },
+        {
+          "name": "Admin Stats (Native MongoDB Driver)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "stats"]
+            }
+          }
+        },
+        {
+          "name": "Admin List Notes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/notes",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "notes"]
+            }
+          }
+        },
+        {
+          "name": "Callback fs Example (/app-info)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app-info",
+              "host": ["{{baseUrl}}"],
+              "path": ["app-info"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
