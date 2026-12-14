@@ -14,9 +14,9 @@ async function seedAdmin() {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("ADMIN_EMAIL must be a valid email address.");
   }
-  if (password.length < 12 || password.length > 72 ||
+  if (password.length < 8 || password.length > 72 ||
       Buffer.byteLength(password, "utf8") > 72) {
-    throw new Error("ADMIN_PASSWORD must be 12 to 72 bytes.");
+    throw new Error("ADMIN_PASSWORD must be 8 to 72 bytes.");
   }
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 ||
       process.env.JWT_SECRET.startsWith("replace-")) {
