@@ -130,6 +130,7 @@ async function listUsers(req, res) {
 }
 
 // PATCH /api/admin/users/:id/status (and PATCH /api/admin/users/:id)
+// Role changes are disabled so only the seeded administrator account can ever hold admin access.
 async function updateUser(req, res) {
   validateObjectId(req.params.id);
   req.body = req.body || {};
@@ -138,40 +139,39 @@ async function updateUser(req, res) {
     return res.status(404).json({ success: false, message: "User was not found." });
   }
 
-  const hasRole = Object.prototype.hasOwnProperty.call(req.body, "role");
-  const hasActive = Object.prototype.hasOwnProperty.call(req.body, "isActive");
-  if (!hasRole && !hasActive) {
-    throw invalidInput("Provide role and/or isActive.");
-  }
-  if (hasRole && !["student", "admin"].includes(req.body.role)) {
-    throw invalidInput("role must be student or admin.");
-  }
-  if (hasActive && typeof req.body.isActive !== "boolean") {
-    throw invalidInput("isActive must be true or false.");
-  }
-  if (user.id === req.user.id &&
-      ((hasRole && req.body.role !== "admin") || (hasActive && !req.body.isActive))) {
-    return res.status(409).json({
+  if (Object.prototype.hasOwnProperty.call(req.body, "role")) {
+    return res.status(403).json({
       success: false,
-      message: "You cannot remove your own admin access or deactivate your account."
+      message: "Role changes are disabled. Only the fixed seeded administrator account is allowed."
     });
   }
 
-  const losesAdminAccess = user.role === "admin" &&
-    ((hasRole && req.body.role !== "admin") || (hasActive && !req.body.isActive));
-  if (losesAdminAccess && await User.countDocuments({ role: "admin", isActive: true }) <= 1) {
+  const hasActive = Object.prototype.hasOwnProperty.call(req.body, "isActive");
+  if (!hasActive || typeof req.body.isActive !== "boolean") {
+    throw invalidInput("Provide isActive as true or false.");
+  }
+
+  if (user.id === req.user.id && !req.body.isActive) {
     return res.status(409).json({
       success: false,
-      message: "The last active admin cannot be demoted or deactivated."
+      message: "You cannot deactivate your own account."
     });
   }
-  if (hasRole) user.role = req.body.role;
-  if (hasActive) user.isActive = req.body.isActive;
+
+  if (user.role === "admin" && !req.body.isActive &&
+      await User.countDocuments({ role: "admin", isActive: true }) <= 1) {
+    return res.status(409).json({
+      success: false,
+      message: "The last active admin cannot be deactivated."
+    });
+  }
+
+  user.isActive = req.body.isActive;
   await user.save();
 
   return res.status(200).json({
     success: true,
-    message: "User updated.",
+    message: "User status updated.",
     data: {
       user: {
         id: user.id,

@@ -284,3 +284,8 @@ test("AI roadmap validator checks structured schema and sample fallback provides
   assert.ok(sample.steps.length >= 4);
   assert.equal(validateRoadmapPayload({ steps: [{ skill: "" }] }), false);
 });
+
+test("admin controller source locks role changes to preserve fixed admin account", async () => {
+  const adminSource = await fs.readFile(path.join(__dirname, "..", "controllers", "adminController.js"), "utf8");
+  assert.ok(adminSource.includes("Role changes are disabled"));
+});

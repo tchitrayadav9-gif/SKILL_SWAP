@@ -17,9 +17,13 @@ export default function LoginPage() {
     try {
       const response = await authApi.login({ email, password });
       const data = response.data.data;
+      if (data.user.role !== "student") {
+        showError("Administrator accounts must sign in on the dedicated SkillSwap Admin Portal.");
+        return;
+      }
       saveSession(data);
       showSuccess(`Welcome back, ${data.user.name}!`);
-      navigate(data.user.role === "admin" ? "/admin" : "/dashboard");
+      navigate("/dashboard");
     } catch (error) {
       showError(getErrorMessage(error));
     } finally {
@@ -31,7 +35,7 @@ export default function LoginPage() {
     <div className="auth-wrapper">
       <div className="card auth-card">
         <h1 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <LogIn size={24} color="#4F46E5" /> Sign In to SkillSwap
+          <LogIn size={24} color="#4F46E5" /> Student Sign In
         </h1>
         <p className="section-subtitle">Access your skill matches, sessions, notes, and roadmap.</p>
 

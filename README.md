@@ -117,5 +117,6 @@ All JSON responses follow `{ "success": true|false, "message": "...", "data": {}
 
 ## Deployment Notes
 
-- **Frontend**: Deploy `client/` to Vercel with `VITE_API_URL` pointing to your deployed backend URL.
-- **Backend**: Deploy `server/` to a Node.js host that provides a **persistent disk** (for `server/database/skills.db` and `server/uploads/notes/`), set `CLIENT_URL` to your frontend domain, and configure all environment variables securely. Avoid ephemeral serverless filesystems for SQLite and local PDF storage.
+- **Student Frontend (`client/`)**: Deploy to **Netlify** (or Vercel) using `client/netlify.toml` (`npm run build` → `dist/`). Set `VITE_API_URL` to your deployed backend URL.
+- **Admin Portal (`SKILL_SWAP-_ADMIN`)**: Deployed separately from [tchitrayadav9-gif/SKILL_SWAP-_ADMIN](https://github.com/tchitrayadav9-gif/SKILL_SWAP-_ADMIN) on Netlify, pointing to the same `VITE_API_URL`.
+- **Backend (`server/`)**: Deploy to a Node.js host with a **persistent disk** (such as **Railway** or **Render**) for `server/database/skills.db` and `server/uploads/notes/`, set `CLIENT_URL` to a comma-separated list of both your Student and Admin frontend URLs, and configure all secrets securely in the host's environment variables. Avoid ephemeral serverless filesystems for SQLite and local PDF storage.

@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BookOpen, LogOut, ShieldCheck, Sparkles, User } from "lucide-react";
+import { BookOpen, LogOut, Sparkles, User } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
@@ -31,12 +31,12 @@ export default function Navbar() {
           ) : (
             <>
               <Link
-                to={user.role === "admin" ? "/admin" : "/dashboard"}
+                to="/dashboard"
                 className="nav-link"
                 style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
               >
-                {user.role === "admin" ? <ShieldCheck size={16} /> : <BookOpen size={16} />}
-                <span>{user.role === "admin" ? "Admin Panel" : "Dashboard"}</span>
+                <BookOpen size={16} />
+                <span>Dashboard</span>
               </Link>
               <span className="nav-link" style={{ opacity: 0.9, display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
                 <User size={15} /> {user.name}

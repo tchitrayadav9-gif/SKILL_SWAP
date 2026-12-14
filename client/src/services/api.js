@@ -71,20 +71,6 @@ export const noteApi = {
   remove: (id) => api.delete(`/notes/${id}`)
 };
 
-export const adminApi = {
-  getStats: () => api.get("/admin/stats"),
-  listUsers: (params) => api.get("/admin/users", { params }),
-  updateUserStatus: (id, payload) => api.patch(`/admin/users/${id}/status`, payload),
-  listSwaps: (params) => api.get("/admin/swaps", { params }),
-  moderateSwap: (id, payload) => api.patch(`/admin/swaps/${id}`, payload),
-  listNotes: () => api.get("/admin/notes"),
-  removeNote: (id) => api.delete(`/admin/notes/${id}`),
-  importSkillsCsv: (formData) =>
-    api.post("/admin/skills/import", formData, {
-      headers: { "Content-Type": "multipart/form-data" }
-    })
-};
-
 export const aiApi = {
   generateRoadmap: (payload) => api.post("/ai/roadmap", payload)
 };
