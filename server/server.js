@@ -49,6 +49,19 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
 
+// Friendly root status route when opening the backend URL directly in a browser
+app.get("/", (req, res) => {
+  return res.status(200).json({
+    success: true,
+    message: "SkillSwap Backend API is running.",
+    data: {
+      health: "/api/health",
+      categories: "/api/categories",
+      skills: "/api/skills"
+    }
+  });
+});
+
 // Health-check endpoint verifying both MongoDB Atlas and SQLite connections
 app.get("/api/health", async (req, res, next) => {
   try {
