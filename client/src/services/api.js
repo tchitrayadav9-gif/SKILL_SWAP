@@ -15,6 +15,21 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// If an expired or invalid token returns 401 on a protected route, clear the session.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = error?.config?.url || "";
+    if (status === 401 && !url.includes("/auth/login") && !url.includes("/auth/register")) {
+      localStorage.removeItem("skillswap-token");
+      localStorage.removeItem("skillswap-user");
+      window.dispatchEvent(new Event("skillswap-unauthorized"));
+    }
+    return Promise.reject(error);
+  }
+);
+
 export function getErrorMessage(error) {
   return error?.response?.data?.message || error?.message || "Something went wrong. Please try again.";
 }
