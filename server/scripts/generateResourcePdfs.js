@@ -238,9 +238,15 @@ function buildSingleCoursePdf(course) {
 }
 
 async function generateAllPdfs() {
+  const overwrite = process.argv.includes("--force");
   await fs.promises.mkdir(resourcesDir, { recursive: true });
   for (const course of OFFICIAL_RESOURCES) {
-    const outPath = await buildSingleCoursePdf(course);
+    const outPath = path.join(resourcesDir, course.filename);
+    if (!overwrite && fs.existsSync(outPath)) {
+      console.log(`Skipped existing ${course.filename} (pass --force to overwrite)`);
+      continue;
+    }
+    await buildSingleCoursePdf(course);
     const stat = await fs.promises.stat(outPath);
     console.log(`Generated ${course.filename} (${stat.size} bytes, 25 pages)`);
   }

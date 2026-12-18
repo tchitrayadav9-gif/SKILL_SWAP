@@ -66,9 +66,13 @@ async function seedResources({ manageConnections = true } = {}) {
         throw new Error(`Invalid PDF signature in ${item.filename}`);
       }
 
-      // Skip if already seeded so re-running never creates duplicates.
-      const existing = await Resource.findOne({ storedFilename: item.filename }).select("_id");
+      // Skip creating duplicates, but keep fileSize synced if the PDF file was updated.
+      const existing = await Resource.findOne({ storedFilename: item.filename }).select("_id fileSize");
       if (existing) {
+        if (existing.fileSize !== stat.size) {
+          existing.fileSize = stat.size;
+          await existing.save();
+        }
         skipped += 1;
         continue;
       }
