@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import StudentLayout from "./StudentLayout";
 import { EmptyState, LoadingState } from "../../components/StateBoxes";
-import { getErrorMessage, noteApi, studentApi, swapApi } from "../../services/api";
+import { getErrorMessage, noteApi, resourceApi, studentApi, swapApi } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 
 export default function StudentDashboard() {
@@ -22,21 +22,24 @@ export default function StudentDashboard() {
   const [matches, setMatches] = useState([]);
   const [swaps, setSwaps] = useState([]);
   const [notes, setNotes] = useState([]);
+  const [resources, setResources] = useState([]);
 
   useEffect(() => {
     async function loadDashboard() {
       setLoading(true);
       try {
-        const [profileRes, matchesRes, swapsRes, notesRes] = await Promise.all([
+        const [profileRes, matchesRes, swapsRes, notesRes, resourcesRes] = await Promise.all([
           studentApi.getMyProfile(),
           studentApi.getMatches({ limit: 4 }),
           swapApi.list(),
-          noteApi.list({ limit: 4 })
+          noteApi.list({ limit: 4 }),
+          resourceApi.list({ limit: 4 })
         ]);
         setProfile(profileRes.data.data.user);
         setMatches(matchesRes.data.data.matches || []);
         setSwaps(swapsRes.data.data.swaps || []);
         setNotes(notesRes.data.data.notes || []);
+        setResources(resourcesRes.data.data.resources || []);
       } catch (error) {
         showError(getErrorMessage(error));
       } finally {
@@ -220,17 +223,22 @@ export default function StudentDashboard() {
 
         {/* Recent Activities & Quick AI Roadmap Access */}
         <section className="card">
-          <h2 style={{ margin: "0 0 1rem", fontSize: "1.15rem" }}>Recent Activity &amp; AI Roadmap</h2>
-          {swaps.slice(0, 3).map((s) => (
-            <div key={s.id} style={{ padding: "0.6rem 0", borderBottom: "1px solid var(--border)", fontSize: "0.9rem" }}>
-              Swap <strong>{s.offeredSkill}</strong> ↔ <strong>{s.wantedSkill}</strong>{" "}
-              <span className="badge badge-slate">{s.status}</span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Official Course Library</h2>
+            <Link to="/resources" style={{ color: "var(--primary)", fontWeight: 600, fontSize: "0.88rem" }}>Browse all 17 PDFs</Link>
+          </div>
+          {resources.map((resItem) => (
+            <div key={resItem.id} style={{ padding: "0.55rem 0", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+              <div>
+                <strong style={{ fontSize: "0.92rem" }}>{resItem.subject}</strong>
+                <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
+                  {resItem.category} · {resItem.difficultyLevel} · {resItem.pageCount} pages
+                </div>
+              </div>
+              <Link to="/resources" className="btn btn-outline btn-sm">Open</Link>
             </div>
           ))}
-          {!swaps.length && (
-            <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>No recent swap activity yet.</p>
-          )}
-          <div style={{ marginTop: "1.25rem", padding: "1rem", borderRadius: "12px", background: "linear-gradient(135deg, #EEF2FF, #CCFBF1)" }}>
+          <div style={{ marginTop: "1rem", padding: "1rem", borderRadius: "12px", background: "linear-gradient(135deg, #EEF2FF, #CCFBF1)" }}>
             <strong>Not sure what to learn next?</strong>
             <p style={{ margin: "0.35rem 0 0.75rem", fontSize: "0.88rem", color: "var(--text)" }}>
               Tell Gemini your career goal and get an ordered SkillSwap learning plan.

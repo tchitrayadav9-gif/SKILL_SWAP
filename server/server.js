@@ -28,7 +28,9 @@ const userRoutes = require("./routes/userRoutes");
 const swapRoutes = require("./routes/swapRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const noteRoutes = require("./routes/noteRoutes");
+const resourceRoutes = require("./routes/resourceRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const { seedResources } = require("./scripts/seedResources");
 const roadmapRoutes = require("./routes/roadmapRoutes");
 
 const app = express();
@@ -109,6 +111,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/swaps", swapRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/notes", noteRoutes);
+app.use("/api/resources", resourceRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/ai", roadmapRoutes);
 app.use("/api/roadmaps", roadmapRoutes);
@@ -136,6 +139,9 @@ async function startServer() {
     await initializeSqlite();
     await connectMongo();
     await connectNativeMongo();
+    await seedResources({ manageConnections: false }).catch((seedErr) => {
+      console.warn("Official resources auto-seed skipped:", seedErr.message);
+    });
   } catch (error) {
     await closeNativeMongo().catch(() => {});
     await closeSqlite().catch(() => {});

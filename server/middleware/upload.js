@@ -5,8 +5,9 @@ const multer = require("multer");
 
 const notesUploadDir = path.join(__dirname, "..", "uploads", "notes");
 const csvUploadDir = path.join(__dirname, "..", "uploads", "csv");
+const resourcesUploadDir = path.join(__dirname, "..", "uploads", "resources");
 
-for (const dir of [notesUploadDir, csvUploadDir]) {
+for (const dir of [notesUploadDir, csvUploadDir, resourcesUploadDir]) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -65,9 +66,37 @@ const uploadCsvMiddleware = multer({
   }
 });
 
+// Multer configuration for official Admin Learning Resources (20 MB max, PDF only).
+const resourcePdfStorage = multer.diskStorage({
+  destination(req, file, callback) {
+    callback(null, resourcesUploadDir);
+  },
+  filename(req, file, callback) {
+    const safeBase = path.basename(file.originalname || "resource.pdf", ".pdf")
+      .replace(/[^a-zA-Z0-9_-]/g, "_")
+      .slice(0, 40) || "resource";
+    callback(null, `${safeBase}_${randomUUID().slice(0, 8)}.pdf`);
+  }
+});
+
+const uploadResourcePdfMiddleware = multer({
+  storage: resourcePdfStorage,
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter(req, file, callback) {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const mimeOk = file.mimetype === "application/pdf";
+    if (ext !== ".pdf" || !mimeOk) {
+      return callback(httpError(415, "Only valid PDF files (.pdf) are allowed."));
+    }
+    return callback(null, true);
+  }
+});
+
 module.exports = {
   csvUploadDir,
   notesUploadDir,
+  resourcesUploadDir,
   uploadCsvMiddleware,
-  uploadPdfMiddleware
+  uploadPdfMiddleware,
+  uploadResourcePdfMiddleware
 };

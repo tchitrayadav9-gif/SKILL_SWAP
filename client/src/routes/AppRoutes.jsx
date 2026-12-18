@@ -20,6 +20,7 @@ import SwapRequestsPage from "../pages/student/SwapRequestsPage";
 import SessionsPage from "../pages/student/SessionsPage";
 import NotesLibraryPage from "../pages/student/NotesLibraryPage";
 import UploadNotePage from "../pages/student/UploadNotePage";
+import LearningResourcesPage from "../pages/student/LearningResourcesPage";
 import ReviewsPage from "../pages/student/ReviewsPage";
 import AiRoadmapPage from "../pages/student/AiRoadmapPage";
 
@@ -44,6 +45,7 @@ export default function AppRoutes() {
       <Route path="/sessions" element={<ProtectedRoute allowedRoles={["student"]}><SessionsPage /></ProtectedRoute>} />
       <Route path="/notes" element={<ProtectedRoute allowedRoles={["student"]}><NotesLibraryPage /></ProtectedRoute>} />
       <Route path="/notes/upload" element={<ProtectedRoute allowedRoles={["student"]}><UploadNotePage /></ProtectedRoute>} />
+      <Route path="/resources" element={<ProtectedRoute allowedRoles={["student"]}><LearningResourcesPage /></ProtectedRoute>} />
       <Route path="/reviews" element={<ProtectedRoute allowedRoles={["student"]}><ReviewsPage /></ProtectedRoute>} />
       <Route path="/roadmap" element={<ProtectedRoute allowedRoles={["student"]}><AiRoadmapPage /></ProtectedRoute>} />
 

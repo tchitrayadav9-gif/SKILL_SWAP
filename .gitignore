@@ -9,7 +9,8 @@ server/data/*.sqlite
 server/data/*.sqlite-*
 server/database/*.db
 server/database/*.sqlite*
-server/uploads/
+server/uploads/notes/
+server/uploads/csv/
 server/logs/
 
 # Build output and editor files
@@ -18,3 +19,4 @@ coverage/
 .DS_Store
 Thumbs.db
 .vscode/
+.netlify/

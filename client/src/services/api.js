@@ -86,6 +86,13 @@ export const noteApi = {
   remove: (id) => api.delete(`/notes/${id}`)
 };
 
+export const resourceApi = {
+  list: (params) => api.get("/resources", { params }),
+  getById: (id) => api.get(`/resources/${id}`),
+  preview: (id) => api.get(`/resources/${id}/download`, { params: { preview: "true" }, responseType: "blob" }),
+  download: (id) => api.get(`/resources/${id}/download`, { responseType: "blob" })
+};
+
 export const aiApi = {
   generateRoadmap: (payload) => api.post("/ai/roadmap", payload)
 };

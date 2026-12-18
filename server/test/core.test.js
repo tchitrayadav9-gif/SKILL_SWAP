@@ -21,6 +21,8 @@ const { calculateMatchScore } = require("../services/matchingService");
 const { parseSessionInput, validateMeetLink } = require("../controllers/swapController");
 const { readSmallTextFileSync, readTextFileWithCallback } = require("../utils/fsExamples");
 const { buildSampleRoadmap, validateRoadmapPayload } = require("../services/geminiService");
+const Resource = require("../models/Resource");
+const { OFFICIAL_RESOURCES } = require("../data/officialResources");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const express = require("express");
@@ -288,4 +290,41 @@ test("AI roadmap validator checks structured schema and sample fallback provides
 test("admin controller source locks role changes to preserve fixed admin account", async () => {
   const adminSource = await fs.readFile(path.join(__dirname, "..", "controllers", "adminController.js"), "utf8");
   assert.ok(adminSource.includes("Role changes are disabled"));
+});
+
+test("all 17 official 25-page English resource PDFs exist with valid PDF headers and Resource schema defaults", async () => {
+  assert.equal(OFFICIAL_RESOURCES.length, 17);
+  const resourcesDir = path.join(__dirname, "..", "uploads", "resources");
+
+  for (const item of OFFICIAL_RESOURCES) {
+    const filePath = path.join(resourcesDir, item.filename);
+    const stat = await fs.stat(filePath);
+    assert.ok(stat.size > 10000, `${item.filename} should be a non-trivial PDF`);
+    const fd = await fs.open(filePath, "r");
+    try {
+      const buf = Buffer.alloc(5);
+      await fd.read(buf, 0, 5, 0);
+      assert.equal(buf.toString("ascii"), "%PDF-");
+    } finally {
+      await fd.close();
+    }
+  }
+
+  const sampleDoc = new Resource({
+    title: "Python Programming Fundamentals",
+    description: "Beginner Python course.",
+    category: "Programming",
+    subject: "Python",
+    difficultyLevel: "Beginner",
+    fileUrl: "/api/resources/123/download",
+    storedFilename: "SkillSwap_Python_Course.pdf",
+    originalName: "SkillSwap_Python_Course.pdf",
+    fileSize: 70000,
+    uploadedBy: "64f000000000000000000001"
+  });
+  await sampleDoc.validate();
+  assert.equal(sampleDoc.pageCount, 25);
+  assert.equal(sampleDoc.language, "English");
+  assert.equal(sampleDoc.resourceType, "Official Learning Material");
+  assert.equal(sampleDoc.isPublished, true);
 });

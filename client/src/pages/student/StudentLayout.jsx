@@ -4,6 +4,7 @@ import {
   Calendar,
   Compass,
   FileText,
+  GraduationCap,
   LayoutDashboard,
   Repeat,
   Sparkles,
@@ -19,6 +20,7 @@ const studentLinks = [
   { to: "/matches", label: "My Matches", icon: Sparkles },
   { to: "/swaps", label: "Swap Requests", icon: Repeat },
   { to: "/sessions", label: "Learning Sessions", icon: Calendar },
+  { to: "/resources", label: "Learning Resources", icon: GraduationCap },
   { to: "/notes", label: "Notes Library", icon: FileText },
   { to: "/reviews", label: "Ratings & Reviews", icon: Star },
   { to: "/roadmap", label: "AI Roadmap", icon: Bot }
