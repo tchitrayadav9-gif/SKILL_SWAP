@@ -22,6 +22,7 @@ const { parseSessionInput, validateMeetLink } = require("../controllers/swapCont
 const { readSmallTextFileSync, readTextFileWithCallback } = require("../utils/fsExamples");
 const { buildSampleRoadmap, validateRoadmapPayload } = require("../services/geminiService");
 const Resource = require("../models/Resource");
+const SkillRequest = require("../models/SkillRequest");
 const { OFFICIAL_RESOURCES } = require("../data/officialResources");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
@@ -327,4 +328,26 @@ test("all 17 official 25-page English resource PDFs exist with valid PDF headers
   assert.equal(sampleDoc.language, "English");
   assert.equal(sampleDoc.resourceType, "Official Learning Material");
   assert.equal(sampleDoc.isPublished, true);
+});
+
+test("goal-aware sample roadmaps adapt to DevOps and custom goals and SkillRequest schema validates", async () => {
+  const devops = buildSampleRoadmap({ goal: "devops engineer", experienceLevel: "Beginner", preferredDuration: "3 months" });
+  assert.equal(validateRoadmapPayload(devops), true);
+  assert.ok(devops.steps.some((s) => s.skill.toLowerCase().includes("docker")));
+  assert.ok(!devops.steps.some((s) => s.skill.toLowerCase().includes("html and css")));
+
+  const custom = buildSampleRoadmap({ goal: "Rust Programming", experienceLevel: "Beginner", preferredDuration: "2 months" });
+  assert.equal(validateRoadmapPayload(custom), true);
+  assert.ok(custom.steps[0].skill.includes("Rust Programming"));
+
+  const reqDoc = new SkillRequest({
+    requestedBy: "64f000000000000000000001",
+    skillName: "Docker",
+    categoryName: "DevOps & Cloud",
+    difficultyLevel: "Beginner",
+    reason: "Needed for DevOps Engineer roadmap"
+  });
+  await reqDoc.validate();
+  assert.equal(reqDoc.status, "pending");
+  assert.equal(reqDoc.skillName, "Docker");
 });

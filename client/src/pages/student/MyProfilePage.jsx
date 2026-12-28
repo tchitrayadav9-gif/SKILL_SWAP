@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import StudentLayout from "./StudentLayout";
 import StarRating from "../../components/StarRating";
 import { LoadingState } from "../../components/StateBoxes";
@@ -228,6 +229,13 @@ export default function MyProfilePage() {
               );
             })}
           </div>
+          <p style={{ margin: "0.45rem 0 0", fontSize: "0.84rem", color: "var(--muted)" }}>
+            Want to learn a language or subject that is not listed here?{" "}
+            <Link to="/roadmap#request-skill-form" style={{ color: "var(--primary)", fontWeight: 600 }}>
+              Request Admin to add a new skill
+            </Link>
+            .
+          </p>
         </div>
 
         <button type="submit" className="btn btn-primary" disabled={saving}>

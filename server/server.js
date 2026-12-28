@@ -32,6 +32,7 @@ const resourceRoutes = require("./routes/resourceRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const { seedResources } = require("./scripts/seedResources");
 const roadmapRoutes = require("./routes/roadmapRoutes");
+const skillRequestRoutes = require("./routes/skillRequestRoutes");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -115,6 +116,7 @@ app.use("/api/resources", resourceRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/ai", roadmapRoutes);
 app.use("/api/roadmaps", roadmapRoutes);
+app.use("/api/skill-requests", skillRequestRoutes);
 
 // 404 fallback for unmatched routes
 app.use((req, res) => {

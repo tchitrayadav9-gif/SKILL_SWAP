@@ -97,4 +97,9 @@ export const aiApi = {
   generateRoadmap: (payload) => api.post("/ai/roadmap", payload)
 };
 
+export const skillRequestApi = {
+  create: (payload) => api.post("/skill-requests", payload),
+  mine: () => api.get("/skill-requests/mine")
+};
+
 export default api;

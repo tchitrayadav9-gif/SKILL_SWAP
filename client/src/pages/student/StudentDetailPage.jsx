@@ -18,10 +18,60 @@ export default function StudentDetailPage() {
 
   const [offeredSkillId, setOfferedSkillId] = useState("");
   const [wantedSkillId, setWantedSkillId] = useState("");
+  const [showAllOptions, setShowAllOptions] = useState(false);
   const [message, setMessage] = useState("");
   const [sessionDate, setSessionDate] = useState("");
   const [sessionTime, setSessionTime] = useState("18:00");
   const [sessionDuration, setSessionDuration] = useState(60);
+
+  function computeRelevantOptions(currentUser, targetUser) {
+    const myKnown = currentUser?.skillsKnown || [];
+    const myWantedIds = new Set((currentUser?.skillsWanted || []).map((s) => Number(s.skill_id)));
+    const myKnownIds = new Set(myKnown.map((s) => Number(s.skill_id)));
+
+    const theirKnown = targetUser?.skillsKnown || [];
+    const theirKnownIds = new Set(theirKnown.map((s) => Number(s.skill_id)));
+    const theirWantedIds = new Set((targetUser?.skillsWanted || []).map((s) => Number(s.skill_id)));
+
+    // Teach options: prioritize skills I know that they explicitly want (and don't already teach)
+    const exactTeachMatches = myKnown.filter(
+      (s) => theirWantedIds.has(Number(s.skill_id)) && !theirKnownIds.has(Number(s.skill_id))
+    );
+    const nonDuplicateTeach = myKnown.filter((s) => !theirKnownIds.has(Number(s.skill_id)));
+    const teachOptions = exactTeachMatches.length > 0
+      ? exactTeachMatches
+      : nonDuplicateTeach.length > 0
+        ? nonDuplicateTeach
+        : myKnown;
+
+    // Learn options: prioritize skills they know that I explicitly want (and don't already teach)
+    const exactLearnMatches = theirKnown.filter(
+      (s) => myWantedIds.has(Number(s.skill_id)) && !myKnownIds.has(Number(s.skill_id))
+    );
+    const nonDuplicateLearn = theirKnown.filter((s) => !myKnownIds.has(Number(s.skill_id)));
+    const learnOptions = exactLearnMatches.length > 0
+      ? exactLearnMatches
+      : nonDuplicateLearn.length > 0
+        ? nonDuplicateLearn
+        : theirKnown;
+
+    return {
+      exactTeachMatches,
+      teachOptions,
+      teachMode: exactTeachMatches.length > 0
+        ? "exact"
+        : nonDuplicateTeach.length > 0
+          ? "non_duplicate"
+          : "all",
+      exactLearnMatches,
+      learnOptions,
+      learnMode: exactLearnMatches.length > 0
+        ? "exact"
+        : nonDuplicateLearn.length > 0
+          ? "non_duplicate"
+          : "all"
+    };
+  }
 
   useEffect(() => {
     async function load() {
@@ -38,11 +88,12 @@ export default function StudentDetailPage() {
         setMe(current);
         setReviews(reviewsRes.data.data.reviews || []);
 
-        if (current.skillsKnown?.length) {
-          setOfferedSkillId(String(current.skillsKnown[0].skill_id));
+        const { teachOptions, learnOptions } = computeRelevantOptions(current, target);
+        if (teachOptions.length) {
+          setOfferedSkillId(String(teachOptions[0].skill_id));
         }
-        if (target.skillsKnown?.length) {
-          setWantedSkillId(String(target.skillsKnown[0].skill_id));
+        if (learnOptions.length) {
+          setWantedSkillId(String(learnOptions[0].skill_id));
         }
       } catch (error) {
         showError(getErrorMessage(error));
@@ -91,6 +142,10 @@ export default function StudentDetailPage() {
     );
   }
 
+  const computed = computeRelevantOptions(me, student);
+  const displayedTeachOptions = showAllOptions ? (me?.skillsKnown || []) : computed.teachOptions;
+  const displayedLearnOptions = showAllOptions ? (student?.skillsKnown || []) : computed.learnOptions;
+
   return (
     <StudentLayout>
       <div className="grid grid-2">
@@ -127,7 +182,18 @@ export default function StudentDetailPage() {
         </div>
 
         <form onSubmit={handleSendRequest} className="card">
-          <h2 style={{ marginTop: 0 }}>Send Swap Request</h2>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
+            <h2 style={{ margin: 0 }}>Send Swap Request</h2>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "0.8rem", color: "var(--muted)", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={showAllOptions}
+                onChange={(e) => setShowAllOptions(e.target.checked)}
+              />
+              Show all skills
+            </label>
+          </div>
+
           <div className="form-group">
             <label htmlFor="swap-offer">Skill I Will Teach</label>
             <select
@@ -137,10 +203,20 @@ export default function StudentDetailPage() {
               value={offeredSkillId}
               onChange={(e) => setOfferedSkillId(e.target.value)}
             >
-              {(me?.skillsKnown || []).map((s) => (
-                <option key={s.skill_id} value={s.skill_id}>{s.skill_name}</option>
+              {displayedTeachOptions.map((s) => (
+                <option key={s.skill_id} value={s.skill_id}>
+                  {s.skill_name}
+                  {computed.exactTeachMatches.some((m) => m.skill_id === s.skill_id) ? " (Requested by partner)" : ""}
+                </option>
               ))}
             </select>
+            <div style={{ fontSize: "0.78rem", color: "var(--muted)", marginTop: "0.25rem" }}>
+              {computed.teachMode === "exact"
+                ? `Filtered to skills ${student.name} wants to learn from you.`
+                : computed.teachMode === "non_duplicate"
+                  ? `Showing skills ${student.name} does not already teach.`
+                  : `${student.name} already knows your listed skills — consider updating your profile or requesting a new skill.`}
+            </div>
           </div>
 
           <div className="form-group">
@@ -152,10 +228,20 @@ export default function StudentDetailPage() {
               value={wantedSkillId}
               onChange={(e) => setWantedSkillId(e.target.value)}
             >
-              {(student.skillsKnown || []).map((s) => (
-                <option key={s.skill_id} value={s.skill_id}>{s.skill_name}</option>
+              {displayedLearnOptions.map((s) => (
+                <option key={s.skill_id} value={s.skill_id}>
+                  {s.skill_name}
+                  {computed.exactLearnMatches.some((m) => m.skill_id === s.skill_id) ? " (In your wishlist)" : ""}
+                </option>
               ))}
             </select>
+            <div style={{ fontSize: "0.78rem", color: "var(--muted)", marginTop: "0.25rem" }}>
+              {computed.learnMode === "exact"
+                ? "Filtered to skills in your wishlist that this partner teaches."
+                : computed.learnMode === "non_duplicate"
+                  ? "Showing skills they teach that you have not listed as known."
+                  : "You already teach all skills listed by this partner."}
+            </div>
           </div>
 
           <div className="grid grid-3" style={{ gap: "0.6rem" }}>
