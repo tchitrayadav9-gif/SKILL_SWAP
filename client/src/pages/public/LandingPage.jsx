@@ -12,9 +12,12 @@ import {
   Video
 } from "lucide-react";
 import { catalogApi } from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
 
 export default function LandingPage() {
+  const { user } = useAuth();
   const [categories, setCategories] = useState([]);
+  const dashboardPath = user?.role === "admin" ? "/admin" : "/dashboard";
 
   useEffect(() => {
     catalogApi.getCategories()
@@ -36,7 +39,7 @@ export default function LandingPage() {
             and grow together — completely free.
           </p>
           <div className="hero-actions">
-            <Link to="/register" className="btn btn-white">
+            <Link to={user ? dashboardPath : "/register"} className="btn btn-white">
               Start Learning <ArrowRight size={17} />
             </Link>
             <Link to="/about" className="btn btn-white-outline">
@@ -58,10 +61,19 @@ export default function LandingPage() {
               just collaborative growth.
             </p>
           </div>
-          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-            <Link to="/register" className="btn btn-primary">Create Student Account</Link>
-            <Link to="/login" className="btn btn-outline">Sign In</Link>
-          </div>
+          {!user ? (
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+              <Link to="/register" className="btn btn-primary">Create Student Account</Link>
+              <Link to="/login" className="btn btn-outline">Sign In</Link>
+            </div>
+          ) : (
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+              <Link to={dashboardPath} className="btn btn-primary">Go to Dashboard</Link>
+              {user.role === "student" && (
+                <Link to="/matches" className="btn btn-outline">My Matches</Link>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

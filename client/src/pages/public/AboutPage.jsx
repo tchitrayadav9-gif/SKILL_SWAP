@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { catalogApi } from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
 
 export default function AboutPage() {
+  const { user } = useAuth();
   const [skills, setSkills] = useState([]);
   const [search, setSearch] = useState("");
+  const dashboardPath = user?.role === "admin" ? "/admin" : "/dashboard";
 
   useEffect(() => {
     catalogApi.getSkills({ search })
@@ -21,10 +24,19 @@ export default function AboutPage() {
           Instead of paying for expensive courses, students trade what they already know
           for the skills they want to master next.
         </p>
-        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-          <Link to="/register" className="btn btn-primary">Join as a Student</Link>
-          <Link to="/login" className="btn btn-outline">Login</Link>
-        </div>
+        {!user ? (
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            <Link to="/register" className="btn btn-primary">Join as a Student</Link>
+            <Link to="/login" className="btn btn-outline">Login</Link>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            <Link to={dashboardPath} className="btn btn-primary">Go to Dashboard</Link>
+            {user.role === "student" && (
+              <Link to="/matches" className="btn btn-outline">Find Matches</Link>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="card">
