@@ -12,7 +12,7 @@ const {
 } = require("../config/sqlite");
 const User = require("../models/User");
 const Resource = require("../models/Resource");
-const { OFFICIAL_RESOURCES } = require("../data/officialResources");
+const { CURATED_EXTRA_RESOURCES, OFFICIAL_RESOURCES } = require("../data/officialResources");
 
 const resourcesDir = path.join(__dirname, "..", "uploads", "resources");
 
@@ -93,6 +93,9 @@ async function seedResources({ manageConnections = true } = {}) {
         subject: skillRow?.skill_name || item.subject,
         skillId: skillRow?.skill_id || null,
         difficultyLevel: item.difficultyLevel,
+        resourceFormat: "Course PDF",
+        externalUrl: "",
+        examOrSource: "SkillSwap Official Course",
         fileUrl: `/api/resources/${resourceId.toString()}/download`,
         storedFilename: item.filename,
         originalName: item.filename,
@@ -102,6 +105,51 @@ async function seedResources({ manageConnections = true } = {}) {
         language: "English",
         uploadedBy: adminUser._id,
         resourceType: "Official Learning Material",
+        isPublished: true,
+        downloadCount: 0
+      });
+      created += 1;
+    }
+
+    // Backfill resourceFormat on older Course PDF records if missing
+    await Resource.updateMany(
+      { resourceFormat: { $exists: false } },
+      { $set: { resourceFormat: "Course PDF", examOrSource: "SkillSwap Official Course" } }
+    );
+
+    // Seed curated YouTube videos, research papers, textbooks, and GATE / Govt exam resources
+    for (const item of CURATED_EXTRA_RESOURCES) {
+      const existing = await Resource.findOne({ storedFilename: item.storedFilename }).select("_id");
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+
+      const [categoryRow, skillRow] = await Promise.all([
+        findCategoryByName(item.category),
+        findSkillByName(item.subject)
+      ]);
+
+      await Resource.create({
+        title: item.title,
+        description: item.description,
+        category: categoryRow?.category_name || item.category,
+        categoryId: categoryRow?.category_id || null,
+        subject: skillRow?.skill_name || item.subject,
+        skillId: skillRow?.skill_id || null,
+        difficultyLevel: item.difficultyLevel,
+        resourceFormat: item.resourceFormat,
+        externalUrl: item.externalUrl,
+        examOrSource: item.examOrSource || "",
+        fileUrl: item.externalUrl,
+        storedFilename: item.storedFilename,
+        originalName: "",
+        fileType: item.resourceFormat === "YouTube Video" ? "video/youtube" : "text/html",
+        fileSize: 0,
+        pageCount: item.pageCount || 0,
+        language: "English",
+        uploadedBy: adminUser._id,
+        resourceType: item.resourceFormat,
         isPublished: true,
         downloadCount: 0
       });

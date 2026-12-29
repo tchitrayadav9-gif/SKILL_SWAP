@@ -291,4 +291,231 @@ const OFFICIAL_RESOURCES = [
   }
 ];
 
-module.exports = { OFFICIAL_RESOURCES };
+// Curated external learning materials: YouTube Videos, Research Papers, Textbooks, and GATE & Govt Exams
+const CURATED_EXTRA_RESOURCES = [
+  // YouTube Videos
+  {
+    storedFilename: "curated-yt-python-fcc",
+    resourceFormat: "YouTube Video",
+    category: "Programming",
+    subject: "Python",
+    difficultyLevel: "Beginner",
+    title: "Python Full Course for Beginners (freeCodeCamp)",
+    description: "4-hour complete beginner video walkthrough covering variables, loops, functions, OOP, and practical Python exercises.",
+    externalUrl: "https://www.youtube.com/watch?v=rfscVS0vtbw",
+    examOrSource: "YouTube · freeCodeCamp",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-yt-react-course",
+    resourceFormat: "YouTube Video",
+    category: "Web Development",
+    subject: "React.js",
+    difficultyLevel: "Intermediate",
+    title: "React JS Full Course & Hooks Tutorial",
+    description: "Hands-on video series on React components, hooks, routing, state management, and connecting REST APIs.",
+    externalUrl: "https://www.youtube.com/watch?v=bMknfKXIFA8",
+    examOrSource: "YouTube · freeCodeCamp",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-yt-ml-statquest",
+    resourceFormat: "YouTube Video",
+    category: "Artificial Intelligence",
+    subject: "Machine Learning",
+    difficultyLevel: "Beginner",
+    title: "Machine Learning Fundamentals Visualized (StatQuest)",
+    description: "Clear visual explanations of linear regression, decision trees, cross-validation, and neural network basics.",
+    externalUrl: "https://www.youtube.com/playlist?list=PLblh5JKOoLUICTaGLRoHQDuF_7q2GfuJF",
+    examOrSource: "YouTube · StatQuest",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-yt-sql-dbms",
+    resourceFormat: "YouTube Video",
+    category: "Database Management",
+    subject: "SQL",
+    difficultyLevel: "Beginner",
+    title: "SQL & Relational Database Full Video Course",
+    description: "Step-by-step SQL tutorial covering schema design, primary/foreign keys, JOINs, aggregations, and queries.",
+    externalUrl: "https://www.youtube.com/watch?v=HXV3zeQKqGY",
+    examOrSource: "YouTube · freeCodeCamp",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-yt-gate-dbms-os",
+    resourceFormat: "YouTube Video",
+    category: "GATE & Govt Exams",
+    subject: "DBMS & Operating Systems",
+    difficultyLevel: "Intermediate",
+    title: "GATE CS Complete DBMS Lecture Playlist",
+    description: "Complete GATE-oriented video lectures on ER diagrams, normalization, B-trees, transactions, and concurrency control.",
+    externalUrl: "https://www.youtube.com/playlist?list=PLxCzCOWd7aiFAN6I8CuViBuCdJgiOkT2Y",
+    examOrSource: "YouTube · Gate Smashers",
+    pageCount: 0
+  },
+
+  // Research Papers
+  {
+    storedFilename: "curated-paper-attention",
+    resourceFormat: "Research Paper",
+    category: "Artificial Intelligence",
+    subject: "Machine Learning",
+    difficultyLevel: "Advanced",
+    title: "Attention Is All You Need (Transformer Architecture)",
+    description: "Foundational research paper introducing the Transformer self-attention architecture powering modern LLMs and NLP.",
+    externalUrl: "https://arxiv.org/abs/1706.03762",
+    examOrSource: "arXiv:1706.03762 · NeurIPS",
+    pageCount: 15
+  },
+  {
+    storedFilename: "curated-paper-bert",
+    resourceFormat: "Research Paper",
+    category: "Artificial Intelligence",
+    subject: "Machine Learning",
+    difficultyLevel: "Advanced",
+    title: "BERT: Pre-training of Deep Bidirectional Transformers",
+    description: "Landmark NLP paper explaining masked language modeling, fine-tuning, and bidirectional context representations.",
+    externalUrl: "https://arxiv.org/abs/1810.04805",
+    examOrSource: "arXiv:1810.04805 · Google AI",
+    pageCount: 16
+  },
+  {
+    storedFilename: "curated-paper-resnet",
+    resourceFormat: "Research Paper",
+    category: "Artificial Intelligence",
+    subject: "Machine Learning",
+    difficultyLevel: "Advanced",
+    title: "Deep Residual Learning for Image Recognition (ResNet)",
+    description: "Seminal computer vision paper introducing skip/residual connections to train ultra-deep neural networks.",
+    externalUrl: "https://arxiv.org/abs/1512.03385",
+    examOrSource: "arXiv:1512.03385 · CVPR",
+    pageCount: 12
+  },
+  {
+    storedFilename: "curated-paper-mapreduce",
+    resourceFormat: "Research Paper",
+    category: "Data Science",
+    subject: "Data Analysis",
+    difficultyLevel: "Intermediate",
+    title: "MapReduce: Simplified Data Processing on Large Clusters",
+    description: "Classic Google systems research paper explaining distributed batch data processing across commodity clusters.",
+    externalUrl: "https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/",
+    examOrSource: "Google Research · OSDI",
+    pageCount: 13
+  },
+
+  // Textbooks
+  {
+    storedFilename: "curated-book-think-python",
+    resourceFormat: "Textbook",
+    category: "Textbooks",
+    subject: "Python",
+    difficultyLevel: "Beginner",
+    title: "Think Python: How to Think Like a Computer Scientist (2nd Ed.)",
+    description: "Open-access textbook by Allen B. Downey designed for college beginners learning programming logic and Python.",
+    externalUrl: "https://greenteapress.com/wp/think-python-2e/",
+    examOrSource: "Green Tea Press · Open Textbook",
+    pageCount: 292
+  },
+  {
+    storedFilename: "curated-book-eloquent-js",
+    resourceFormat: "Textbook",
+    category: "Textbooks",
+    subject: "JavaScript",
+    difficultyLevel: "Intermediate",
+    title: "Eloquent JavaScript (4th Edition — Free Online Book)",
+    description: "Comprehensive modern textbook by Marijn Haverbeke covering JS language mechanics, async programming, DOM, and Node.js.",
+    externalUrl: "https://eloquentjavascript.net/",
+    examOrSource: "Open Textbook · Marijn Haverbeke",
+    pageCount: 450
+  },
+  {
+    storedFilename: "curated-book-islr",
+    resourceFormat: "Textbook",
+    category: "Textbooks",
+    subject: "Machine Learning",
+    difficultyLevel: "Intermediate",
+    title: "An Introduction to Statistical Learning (ISLP Python Edition)",
+    description: "Standard university textbook with free PDF covering regression, classification, resampling, trees, and deep learning.",
+    externalUrl: "https://www.statlearning.com/",
+    examOrSource: "Springer · Free Official Textbook",
+    pageCount: 607
+  },
+  {
+    storedFilename: "curated-book-ostep",
+    resourceFormat: "Textbook",
+    category: "Textbooks",
+    subject: "Operating Systems",
+    difficultyLevel: "Intermediate",
+    title: "Operating Systems: Three Easy Pieces (OSTEP)",
+    description: "Free university OS textbook covering virtualization, processes, scheduling, concurrency locks, and file systems.",
+    externalUrl: "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+    examOrSource: "UW-Madison · Free OS Textbook",
+    pageCount: 700
+  },
+
+  // GATE & Govt Exams
+  {
+    storedFilename: "curated-gate-official-papers",
+    resourceFormat: "GATE & Govt Exam",
+    category: "GATE & Govt Exams",
+    subject: "GATE CS & IT",
+    difficultyLevel: "Intermediate",
+    title: "GATE Official Question Papers, Answer Keys & Syllabus Archive",
+    description: "Official GATE previous-year question papers, answer keys, and subject-wise CS/DA syllabus from IIT/IISc portals.",
+    externalUrl: "https://gate2025.iitr.ac.in/download.html",
+    examOrSource: "Official GATE Portal · IIT/IISc",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-gate-nptel-portal",
+    resourceFormat: "GATE & Govt Exam",
+    category: "GATE & Govt Exams",
+    subject: "GATE CS & AI Prep",
+    difficultyLevel: "Intermediate",
+    title: "NPTEL GATE Preparation Portal (IIT Video Lectures & Solutions)",
+    description: "Free IIT professor video solutions of past GATE CS, Mathematics, Algorithms, DBMS, and Aptitude questions.",
+    externalUrl: "https://gate.nptel.ac.in/",
+    examOrSource: "NPTEL · MoE Govt of India",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-gate-da-syllabus",
+    resourceFormat: "GATE & Govt Exam",
+    category: "GATE & Govt Exams",
+    subject: "GATE Data Science & AI",
+    difficultyLevel: "Intermediate",
+    title: "GATE Data Science & Artificial Intelligence (DA) Study Hub",
+    description: "Topic-wise resources for Probability, Linear Algebra, Python, DBMS, and ML tailored for CSE-AIML GATE DA aspirants.",
+    externalUrl: "https://nptel.ac.in/courses",
+    examOrSource: "GATE DA · NPTEL Swayam",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-govt-ssc-aptitude",
+    resourceFormat: "GATE & Govt Exam",
+    category: "GATE & Govt Exams",
+    subject: "Aptitude & Govt Exams",
+    difficultyLevel: "Beginner",
+    title: "Quantitative Aptitude, Reasoning & Govt Exam Prep (SSC / Banking)",
+    description: "Free topic-wise practice questions and mock test sets for SSC CGL, IBPS, RRB, UPSC CSAT, and placement aptitude.",
+    externalUrl: "https://www.indiabix.com/",
+    examOrSource: "Govt Exams & Placements",
+    pageCount: 0
+  },
+  {
+    storedFilename: "curated-govt-swayam",
+    resourceFormat: "GATE & Govt Exam",
+    category: "GATE & Govt Exams",
+    subject: "Swayam Govt Courses",
+    difficultyLevel: "Beginner",
+    title: "SWAYAM Government of India Free Credit & Exam Courses",
+    description: "Official Government of India platform offering free IIT/IIM/UGC semester courses, notes, and certification exams.",
+    externalUrl: "https://swayam.gov.in/",
+    examOrSource: "SWAYAM · Govt of India",
+    pageCount: 0
+  }
+];
+
+module.exports = { CURATED_EXTRA_RESOURCES, OFFICIAL_RESOURCES };

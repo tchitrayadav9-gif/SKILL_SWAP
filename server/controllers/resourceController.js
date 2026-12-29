@@ -9,6 +9,25 @@ const { findCategoryByName, findSkillByName } = require("../config/sqlite");
 const { resourcesUploadDir } = require("../middleware/upload");
 
 const VALID_DIFFICULTIES = ["Beginner", "Intermediate", "Advanced"];
+const VALID_FORMATS = ["Course PDF", "YouTube Video", "Research Paper", "Textbook", "GATE & Govt Exam"];
+
+function isValidHttpUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function hasLocalPdfFile(doc) {
+  return Boolean(
+    doc.storedFilename &&
+    !String(doc.storedFilename).startsWith("link-") &&
+    !String(doc.storedFilename).startsWith("curated-")
+  );
+}
 
 function httpError(statusCode, message) {
   const error = new Error(message);
@@ -43,6 +62,7 @@ async function safeUnlink(filePath) {
 }
 
 function formatResource(doc) {
+  const hasPdf = hasLocalPdfFile(doc);
   return {
     id: doc.id,
     title: doc.title,
@@ -52,7 +72,11 @@ function formatResource(doc) {
     subject: doc.subject,
     skillId: doc.skillId,
     difficultyLevel: doc.difficultyLevel,
-    fileUrl: doc.fileUrl || `/api/resources/${doc.id}/download`,
+    resourceFormat: doc.resourceFormat || "Course PDF",
+    externalUrl: doc.externalUrl || "",
+    examOrSource: doc.examOrSource || "",
+    hasPdf,
+    fileUrl: hasPdf ? (doc.fileUrl || `/api/resources/${doc.id}/download`) : (doc.externalUrl || ""),
     storedFilename: doc.storedFilename,
     originalName: doc.originalName,
     fileType: doc.fileType,
@@ -88,6 +112,20 @@ async function listResources(req, res) {
   if (typeof req.query.subject === "string" && req.query.subject.trim()) {
     filter.subject = new RegExp(`^${escapeRegex(req.query.subject.trim())}$`, "i");
   }
+  if (typeof req.query.resourceFormat === "string" && req.query.resourceFormat.trim()) {
+    const cleanFmt = req.query.resourceFormat.trim();
+    if (!VALID_FORMATS.includes(cleanFmt)) {
+      throw httpError(400, `resourceFormat must be one of: ${VALID_FORMATS.join(", ")}.`);
+    }
+    if (cleanFmt === "Course PDF") {
+      filter.$and = [
+        ...(filter.$and || []),
+        { $or: [{ resourceFormat: "Course PDF" }, { resourceFormat: { $exists: false } }] }
+      ];
+    } else {
+      filter.resourceFormat = cleanFmt;
+    }
+  }
   const difficulty = req.query.difficulty || req.query.difficultyLevel || "";
   if (typeof difficulty === "string" && difficulty.trim()) {
     const cleanDiff = difficulty.trim();
@@ -101,11 +139,18 @@ async function listResources(req, res) {
   const search = typeof searchRaw === "string" ? searchRaw.trim().slice(0, 80) : "";
   if (search) {
     const pattern = new RegExp(escapeRegex(search), "i");
-    filter.$or = [
-      { title: pattern },
-      { description: pattern },
-      { subject: pattern },
-      { category: pattern }
+    filter.$and = [
+      ...(filter.$and || []),
+      {
+        $or: [
+          { title: pattern },
+          { description: pattern },
+          { subject: pattern },
+          { category: pattern },
+          { examOrSource: pattern },
+          { resourceFormat: pattern }
+        ]
+      }
     ];
   }
 
@@ -174,6 +219,12 @@ async function downloadResource(req, res) {
   if (!resource.isPublished && req.user?.role !== "admin") {
     return res.status(403).json({ success: false, message: "Unauthorized access to unpublished resource." });
   }
+  if (!hasLocalPdfFile(resource)) {
+    return res.status(400).json({
+      success: false,
+      message: "This resource is an external link (video/paper/exam portal) and has no downloadable PDF file."
+    });
+  }
 
   const safeFilename = path.basename(resource.storedFilename);
   const filePath = path.join(resourcesUploadDir, safeFilename);
@@ -199,18 +250,11 @@ async function downloadResource(req, res) {
   await pipeline(fs.createReadStream(filePath), counter, res);
 }
 
-// POST /api/resources (admin only)
+// POST /api/resources (admin only; accepts PDF upload and/or external URL for videos, papers, textbooks, GATE/govt exams)
 async function createResource(req, res) {
   const uploadedFile = req.file;
-  if (!uploadedFile) {
-    throw httpError(400, "Please attach a PDF file in the 'file' field.");
-  }
 
   try {
-    if (!(await verifyPdfSignatureOnDisk(uploadedFile.path))) {
-      throw httpError(415, "Invalid PDF file signature. Only real PDF files are allowed.");
-    }
-
     const body = req.body || {};
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -219,7 +263,12 @@ async function createResource(req, res) {
     const difficultyLevel = typeof body.difficultyLevel === "string" && body.difficultyLevel.trim()
       ? body.difficultyLevel.trim()
       : "Beginner";
-    const pageCount = body.pageCount ? Number(body.pageCount) : 25;
+    const resourceFormat = typeof body.resourceFormat === "string" && body.resourceFormat.trim()
+      ? body.resourceFormat.trim()
+      : "Course PDF";
+    const externalUrl = typeof body.externalUrl === "string" ? body.externalUrl.trim() : "";
+    const examOrSource = typeof body.examOrSource === "string" ? body.examOrSource.trim().slice(0, 120) : "";
+    const pageCount = body.pageCount !== undefined && body.pageCount !== "" ? Number(body.pageCount) : (uploadedFile ? 25 : 0);
     const language = typeof body.language === "string" && body.language.trim()
       ? body.language.trim().slice(0, 40)
       : "English";
@@ -227,6 +276,18 @@ async function createResource(req, res) {
       ? true
       : body.isPublished === true || body.isPublished === "true";
 
+    if (!uploadedFile && !externalUrl) {
+      throw httpError(400, "Please attach a PDF file or provide a valid Resource URL.");
+    }
+    if (uploadedFile && !(await verifyPdfSignatureOnDisk(uploadedFile.path))) {
+      throw httpError(415, "Invalid PDF file signature. Only real PDF files are allowed.");
+    }
+    if (externalUrl && !isValidHttpUrl(externalUrl)) {
+      throw httpError(400, "externalUrl must be a valid http:// or https:// URL.");
+    }
+    if (!VALID_FORMATS.includes(resourceFormat)) {
+      throw httpError(400, `resourceFormat must be one of: ${VALID_FORMATS.join(", ")}.`);
+    }
     if (!title || title.length > 150) {
       throw httpError(400, "Title is required and must be 150 characters or fewer.");
     }
@@ -239,8 +300,8 @@ async function createResource(req, res) {
     if (!VALID_DIFFICULTIES.includes(difficultyLevel)) {
       throw httpError(400, "difficultyLevel must be Beginner, Intermediate, or Advanced.");
     }
-    if (!Number.isInteger(pageCount) || pageCount < 1) {
-      throw httpError(400, "pageCount must be a positive integer.");
+    if (!Number.isInteger(pageCount) || pageCount < 0) {
+      throw httpError(400, "pageCount must be a non-negative integer.");
     }
 
     const [catRow, skillRow] = await Promise.all([
@@ -258,25 +319,34 @@ async function createResource(req, res) {
       subject: skillRow?.skill_name || subject,
       skillId: skillRow?.skill_id || null,
       difficultyLevel,
-      fileUrl: `/api/resources/${resourceId.toString()}/download`,
-      storedFilename: uploadedFile.filename,
-      originalName: path.basename(uploadedFile.originalname || uploadedFile.filename),
-      fileType: "application/pdf",
-      fileSize: uploadedFile.size,
+      resourceFormat,
+      externalUrl,
+      examOrSource,
+      fileUrl: uploadedFile ? `/api/resources/${resourceId.toString()}/download` : externalUrl,
+      storedFilename: uploadedFile ? uploadedFile.filename : `link-${resourceId.toString()}`,
+      originalName: uploadedFile
+        ? path.basename(uploadedFile.originalname || uploadedFile.filename)
+        : "",
+      fileType: uploadedFile
+        ? "application/pdf"
+        : (resourceFormat === "YouTube Video" ? "video/youtube" : "text/html"),
+      fileSize: uploadedFile ? uploadedFile.size : 0,
       pageCount,
       language,
       uploadedBy: req.user.id,
-      resourceType: "Official Learning Material",
+      resourceType: resourceFormat === "Course PDF" ? "Official Learning Material" : resourceFormat,
       isPublished
     });
 
     return res.status(201).json({
       success: true,
-      message: "Learning resource uploaded.",
+      message: "Learning resource added.",
       data: { resource: formatResource(resource) }
     });
   } catch (error) {
-    await safeUnlink(uploadedFile.path).catch(() => {});
+    if (uploadedFile) {
+      await safeUnlink(uploadedFile.path).catch(() => {});
+    }
     throw error;
   }
 }
@@ -330,10 +400,31 @@ async function updateResource(req, res) {
       }
       resource.difficultyLevel = cleanDiff;
     }
+    if (body.resourceFormat !== undefined) {
+      const cleanFmt = String(body.resourceFormat).trim();
+      if (!VALID_FORMATS.includes(cleanFmt)) {
+        throw httpError(400, `resourceFormat must be one of: ${VALID_FORMATS.join(", ")}.`);
+      }
+      resource.resourceFormat = cleanFmt;
+      resource.resourceType = cleanFmt === "Course PDF" ? "Official Learning Material" : cleanFmt;
+    }
+    if (body.externalUrl !== undefined) {
+      const cleanUrl = String(body.externalUrl).trim();
+      if (cleanUrl && !isValidHttpUrl(cleanUrl)) {
+        throw httpError(400, "externalUrl must be a valid http:// or https:// URL.");
+      }
+      resource.externalUrl = cleanUrl;
+      if (!hasLocalPdfFile(resource) && cleanUrl) {
+        resource.fileUrl = cleanUrl;
+      }
+    }
+    if (body.examOrSource !== undefined) {
+      resource.examOrSource = String(body.examOrSource).trim().slice(0, 120);
+    }
     if (body.pageCount !== undefined) {
       const pages = Number(body.pageCount);
-      if (!Number.isInteger(pages) || pages < 1) {
-        throw httpError(400, "pageCount must be a positive integer.");
+      if (!Number.isInteger(pages) || pages < 0) {
+        throw httpError(400, "pageCount must be a non-negative integer.");
       }
       resource.pageCount = pages;
     }
@@ -367,7 +458,8 @@ async function updateResource(req, res) {
 
     await resource.save();
 
-    if (previousFilename && previousFilename !== resource.storedFilename) {
+    if (previousFilename && previousFilename !== resource.storedFilename &&
+        !String(previousFilename).startsWith("link-") && !String(previousFilename).startsWith("curated-")) {
       await safeUnlink(path.join(resourcesUploadDir, path.basename(previousFilename))).catch(() => {});
     }
 
@@ -395,8 +487,10 @@ async function deleteResource(req, res) {
     return res.status(404).json({ success: false, message: "Learning resource was not found." });
   }
 
-  const filePath = path.join(resourcesUploadDir, path.basename(resource.storedFilename));
-  await safeUnlink(filePath);
+  if (hasLocalPdfFile(resource)) {
+    const filePath = path.join(resourcesUploadDir, path.basename(resource.storedFilename));
+    await safeUnlink(filePath);
+  }
   await resource.deleteOne();
 
   return res.status(200).json({

@@ -14,12 +14,21 @@ const resourceSchema = new mongoose.Schema(
       required: true,
       default: "Beginner"
     },
-    fileUrl: { type: String, required: true, trim: true },
+    resourceFormat: {
+      type: String,
+      enum: ["Course PDF", "YouTube Video", "Research Paper", "Textbook", "GATE & Govt Exam"],
+      required: true,
+      default: "Course PDF",
+      index: true
+    },
+    externalUrl: { type: String, trim: true, maxlength: 600, default: "" },
+    examOrSource: { type: String, trim: true, maxlength: 120, default: "" },
+    fileUrl: { type: String, trim: true, default: "" },
     storedFilename: { type: String, required: true, unique: true, trim: true },
-    originalName: { type: String, required: true, trim: true, maxlength: 200 },
+    originalName: { type: String, trim: true, maxlength: 200, default: "" },
     fileType: { type: String, required: true, default: "application/pdf" },
-    fileSize: { type: Number, required: true, min: 1 },
-    pageCount: { type: Number, required: true, min: 1, default: 25 },
+    fileSize: { type: Number, required: true, min: 0, default: 0 },
+    pageCount: { type: Number, required: true, min: 0, default: 25 },
     language: { type: String, required: true, trim: true, default: "English" },
     uploadedBy: {
       type: mongoose.Schema.Types.ObjectId,

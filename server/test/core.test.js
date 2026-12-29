@@ -23,7 +23,7 @@ const { readSmallTextFileSync, readTextFileWithCallback } = require("../utils/fs
 const { buildSampleRoadmap, validateRoadmapPayload } = require("../services/geminiService");
 const Resource = require("../models/Resource");
 const SkillRequest = require("../models/SkillRequest");
-const { OFFICIAL_RESOURCES } = require("../data/officialResources");
+const { CURATED_EXTRA_RESOURCES, OFFICIAL_RESOURCES } = require("../data/officialResources");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const express = require("express");
@@ -350,4 +350,31 @@ test("goal-aware sample roadmaps adapt to DevOps and custom goals and SkillReque
   await reqDoc.validate();
   assert.equal(reqDoc.status, "pending");
   assert.equal(reqDoc.skillName, "Docker");
+});
+
+test("curated extra resources include YouTube, research papers, textbooks, and GATE/govt exams and Resource schema accepts link-only items", async () => {
+  const formats = new Set(CURATED_EXTRA_RESOURCES.map((item) => item.resourceFormat));
+  for (const expected of ["YouTube Video", "Research Paper", "Textbook", "GATE & Govt Exam"]) {
+    assert.ok(formats.has(expected), `Missing curated format: ${expected}`);
+  }
+
+  const videoDoc = new Resource({
+    title: "GATE CS DBMS Lectures",
+    description: "Complete GATE DBMS lecture playlist.",
+    category: "GATE & Govt Exams",
+    subject: "DBMS",
+    difficultyLevel: "Intermediate",
+    resourceFormat: "YouTube Video",
+    externalUrl: "https://www.youtube.com/playlist?list=PLxCzCOWd7aiFAN6I8CuViBuCdJgiOkT2Y",
+    examOrSource: "YouTube · Gate Smashers",
+    storedFilename: "link-test-gate-dbms",
+    fileUrl: "https://www.youtube.com/playlist?list=PLxCzCOWd7aiFAN6I8CuViBuCdJgiOkT2Y",
+    fileType: "video/youtube",
+    fileSize: 0,
+    pageCount: 0,
+    uploadedBy: "64f000000000000000000001"
+  });
+  await videoDoc.validate();
+  assert.equal(videoDoc.resourceFormat, "YouTube Video");
+  assert.equal(videoDoc.fileSize, 0);
 });
